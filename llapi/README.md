@@ -3,13 +3,32 @@
 This is a source candidate based on MiSTer-devel commit
 `33a82999e2ffaede20e50693db469bf9b0f57705`, the official master observed on
 4 December 2026. Its intended distribution directory is
-`_SNAC+LLAPI Enhanced/_Experimental`. No RBF, Quartus compilation, timing
-acceptance or physical controller result is claimed here.
+`_SNAC+LLAPI Enhanced/_Experimental`. This seed-2 revision has no corresponding
+RBF yet. The preceding seed-1 build generated an RBF but failed timing, as
+documented below; no physical controller or CDC acceptance is claimed.
 
-Only `Vectrex.sv` and `files.qip` change among the native files. The machine,
-renderer, saved settings resolver, VecVoice implementation, clocks, original
-constraints and Quartus settings remain the pinned upstream versions.
+The native source changes are `Vectrex.sv`, `files.qip`, and the single
+`SEED 1` to `SEED 2` line in `Vectrex.qsf`. The machine, renderer, saved settings
+resolver, VecVoice implementation, clocks, original constraints and all other
+Quartus settings remain the pinned upstream versions.
 The upstream README requires at least 32 MB SDRAM.
+
+## Placement retry and original diagnostic
+
+[Run 47441549746](https://github.com/MiSTer-LLAPI/Vectrex_MiSTer/actions/runs/47441549746)
+passed compilation, functional checks, synthesis checks and all three SDC reads.
+The native STA reported setup -0.070 ns and hold -0.083 ns. Across four corners,
+the worst setup was **-0.120 ns / TNS -0.138 ns** in the native HDMI scaler, and
+the worst hold was **-0.100 ns / TNS -1.000 ns** in the native Vectrex delay-buffer
+IP/MLAB route, both at Slow 1100mV -40C. The reported worst endpoints are not
+LLAPI endpoints; this is not a claim that the unmodified upstream would produce
+the same timing result.
+
+This revision tries placement seed 2 once, with the same RTL, clocks, SDCs and
+acceptance thresholds. The exact source guard permits only that new QSF line.
+The complete gates run again, and the first run's original artifacts remain
+available. There is no automated seed sweep, timing waiver or implied success.
+See [BUILD-RECIPE.md](BUILD-RECIPE.md) for the exact evidence contract.
 
 ## Manual controller inputs
 
@@ -139,7 +158,8 @@ The canonical transport, adapter, mailbox and inherited wire/mailbox fixtures
 are checked by SHA-256. Native potentiometer, button, voice and UI expressions
 are extracted from the production top, compared with upstream and exercised
 in simulation. Original native constraints and clock/project settings are
-also checked against the pinned upstream commit.
+also checked against the pinned upstream commit, permitting only the explicit
+QSF seed change above.
 
 The ten suites bind their results to the exact integration, native settings,
 helper and workflow source bytes. See [BUILD-RECIPE.md](BUILD-RECIPE.md) for

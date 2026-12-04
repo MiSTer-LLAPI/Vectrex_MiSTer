@@ -14,7 +14,8 @@
   "atomic_mailbox_sha256": "8ea0b26b738940fc15382c4b032257bb2400003644f874b7f04abd80d9361c27",
   "native_source_changes": [
     "Vectrex.sv",
-    "files.qip"
+    "files.qip",
+    "Vectrex.qsf"
   ],
   "native_declared_quartus": "17.0.2 Lite Edition",
   "toolchain_selected_for_build": "raetro/quartus@sha256:55442b161163dc7723e3d4917ce046fcb682478365fe9320756c9a4ae7d7d4ce",
@@ -89,9 +90,29 @@
   "build_recipe": "llapi/BUILD-RECIPE.md",
   "build_wrapper": "llapi/build_candidate.py",
   "workflow": ".github/workflows/llapi-experimental.yml",
-  "native_qsf_policy": "Exact upstream bytes, including original line endings; no compiler rewrite exception",
+  "native_qsf_policy": "Only fitter SEED changes from 1 to 2; all other upstream bytes including original line endings are exact, with no compiler rewrite exception.",
   "native_sdc_paths": [
     "sys/sys_top.sdc",
     "Vectrex.sdc"
-  ]
+  ],
+  "placement_retry": {
+    "seed": 2,
+    "previous_seed": 1,
+    "previous_source_commit": "6e3cac16acc34a011465714b4181de134646f09d",
+    "previous_source_tree": "3b6c41c23ea1ba9e23eaa89743146e63f039df33",
+    "previous_run_id": 47441549746,
+    "previous_setup_slack_ns": -0.12,
+    "previous_setup_tns_ns": -0.138,
+    "previous_hold_slack_ns": -0.1,
+    "previous_hold_tns_ns": -1.0,
+    "previous_worst_corner": "Slow 1100mV -40C Model",
+    "previous_reported_worst_paths": [
+      "Native HDMI scaler o_hacc[4] to o_dir[0][10]",
+      "Native Vectrex delay-buffer IP counter to fitted MLAB address register"
+    ],
+    "previous_multicorner_report_sha256": "08b05448cb81459d2b8a192d950183b0372da553d8978c3926ac8b2ff2314f69",
+    "rtl_clocks_sdc_and_acceptance_thresholds_changed": false,
+    "bounded_retry_count": 1,
+    "result": "pending_new_build"
+  }
 }

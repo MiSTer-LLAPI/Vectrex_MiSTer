@@ -123,12 +123,14 @@ def preflight(revision):
                 "llapi/rtl/vectrex_llapi_decode.sv", "llapi/constraints.sdc", "Vectrex.sdc")
     if not all(name in active for name in required) or re.search(r"SYSTEMVERILOG_FILE\s+rtl/llapi\.sv", active):
         raise RuntimeError("Vectrex sources do not select the reviewed LLAPI transport and constraints")
-    # Upstream already declares the exact compiler edition. Preserve every
-    # original byte, including line endings, instead of allowing rewrites.
+    # Preserve the upstream compiler edition and every byte except the one
+    # reviewed placement retry, SEED 1 to 2. Compiler rewrites remain forbidden.
     upstream_qsf = subprocess.check_output(["git", "show", UPSTREAM_SHA + ":Vectrex.qsf"], cwd=ROOT)
     edition = b'LAST_QUARTUS_VERSION "17.0.2 Lite Edition"'
-    if upstream_qsf.count(edition) != 1 or (ROOT / "Vectrex.qsf").read_bytes() != upstream_qsf:
-        raise RuntimeError("Vectrex QSF differs from the exact upstream Lite Edition source")
+    original_seed = b'set_global_assignment -name SEED 1\r\n'
+    expected_qsf = upstream_qsf.replace(original_seed, b'set_global_assignment -name SEED 2\r\n', 1)
+    if upstream_qsf.count(edition) != 1 or upstream_qsf.count(original_seed) != 1 or (ROOT / "Vectrex.qsf").read_bytes() != expected_qsf:
+        raise RuntimeError("Vectrex QSF differs from upstream beyond the explicit SEED 1 to 2 attempt")
     qsf = (ROOT / "Vectrex.qsf").read_text()
     for setting, value in (("MIN_CORE_JUNCTION_TEMP", "-40"), ("MAX_CORE_JUNCTION_TEMP", "100")):
         if not re.search(r"^\s*set_global_assignment\s+-name\s+" + setting + r'\s+"?' + value + r'"?\s*$', qsf, re.M):
@@ -161,7 +163,8 @@ def build_candidate(revision, output, functional_receipt=None):
         "driver_verified": False, "latest_upstream_passed": False, "functional_passed": False,
         "reviewed_source_candidate": REVIEWED_SOURCE_CANDIDATE,
         "reviewed_candidate_role": "Historical local source review, not an ancestry requirement",
-        "reviewed_qsf_change": "None: exact upstream 17.0.2 Lite Edition bytes required",
+        "reviewed_qsf_change": "Only fitter SEED 1 to 2; all other upstream 17.0.2 Lite Edition QSF bytes required",
+        "placement_seed": 2,
         "build_image": BUILD_IMAGE, "expected_build_image": BUILD_IMAGE,
         "reported_build_image": os.environ.get("BUILD_IMAGE"),
         "compiler_version_passed": False,

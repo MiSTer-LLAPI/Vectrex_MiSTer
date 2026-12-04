@@ -14,8 +14,9 @@ historical review provenance; it is not a legacy LLAPI base or an ancestry
 requirement for the published fork. Every build records its actual source
 commit and tree, plus the SHA-256 of every tracked source file.
 
-The native `Vectrex.qsf` already declares **17.0.2 Lite Edition**. Its complete
-bytes, including line endings, must match upstream. Both `Vectrex.sdc` and
+The native `Vectrex.qsf` already declares **17.0.2 Lite Edition**. Its bytes,
+including line endings, must match upstream except for the explicit fitter
+`SEED 1` to `SEED 2` retry. Both `Vectrex.sdc` and
 `sys/sys_top.sdc` must also remain exact upstream files. The build accepts no
 settings rewrite as an exception and archives settings before and after the
 compiler runs. Native clock groups, FIFO bounds and timing exceptions remain
@@ -36,11 +37,32 @@ the full invocation. On timeout it terminates the host process group, removes
 the named container and records whether cleanup succeeded. A cleanup failure
 prevents the next compiler stage.
 
-The native project revision is `Vectrex`. It is built once with its original
-settings, followed by a separate `--multicorner=on --do_report_timing` pass.
+The native project revision is `Vectrex`. It is built once with the reviewed
+seed-2 settings, followed by a separate `--multicorner=on --do_report_timing` pass.
 The four required corners are Slow/Fast 1100 mV at −40°C and 100°C, matching
 the native temperature assignments. No original SDC or runtime clock mode is
 silently replaced to obtain a positive result.
+
+## One bounded placement retry
+
+The preceding seed-1 source,
+`6e3cac16acc34a011465714b4181de134646f09d`, generated an experimental RBF in
+[run 47441549746](https://github.com/MiSTer-LLAPI/Vectrex_MiSTer/actions/runs/47441549746).
+Compilation, all three SDC reads, synthesis checks and functional gates passed.
+Native and multicorner timing did not pass. At Slow 1100mV -40C, the worst
+multicorner setup was **-0.120 ns, TNS -0.138 ns**, from the native HDMI scaler
+`ascal|o_hacc[4]` to `ascal|o_dir[0][10]`. The worst hold was **-0.100 ns,
+TNS -1.000 ns**, from the native Vectrex delay-buffer IP counter to its fitted
+MLAB address register. Those reported worst endpoints are outside LLAPI; this
+does not establish what a separate unmodified upstream build would measure.
+
+The original Fitter already used Standard Fit, multi-corner optimization and
+hold optimization for All Paths. This revision changes only the placement seed
+to 2 to try a different fitted result. It preserves the complete RTL, clocks,
+SDCs and acceptance thresholds, and repeats every required functional/source
+gate. No timing exception or clock constraint is changed. There is no automatic
+seed sweep or claim that timing is now fixed. A new original timing report must
+establish the result; any remaining failure stays recorded as diagnostic.
 
 ## Required sequence
 
@@ -108,7 +130,8 @@ produce **70 scoped net-delay bounds at 8 ns**. Eight instance assignments
 protect only `llapi_snapshot_cdc` against unwanted register duplication,
 merging, retiming and asynchronous pipelining. The Tcl fixture models actual
 Quartus query expansion, including `~DUPLICATE` endpoints, and rejects unsafe
-assignment mutations. Native optimization remains unchanged.
+assignment mutations. Native optimization options remain unchanged; the only
+placement change is the explicit seed retry above.
 
 `BUILD.json` records commands, versions, source/settings/report hashes,
 functional provenance, five-category and multicorner timing, constraints,
@@ -130,7 +153,7 @@ The wrapper and rejection gates derive from the verified Coleco recipe tree
 `216bb0b1f717c5c880b0a194b15cfb3c6e6ceb73`, published at
 `MiSTer-LLAPI/ColecoVision_MiSTer@1525e35196f2dfbcb25159abe736af930f2d9dd1`.
 Vectrex-specific differences are explicit: new-port provenance, exact native
-Lite QSF, both native SDCs, five netlist files, ten functional cases, the
+Lite QSF with the explicit seed-only exception, both native SDCs, five netlist files, ten functional cases, the
 32-bit/70-bound mailbox and the default-on workflow branch. See
 `build_helpers/REUSE.json` for source and adapted-file hashes.
 
