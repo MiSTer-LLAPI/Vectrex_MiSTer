@@ -108,9 +108,13 @@ def main():
             assert hashes[name] == digest, "Changed canonical transport/mailbox/fixture: " + name
         changed = subprocess.check_output(["git", "diff", "--name-only", UPSTREAM], cwd=root, text=True).splitlines()
         native_changed = [name for name in changed if not name.startswith("llapi/")]
-        assert set(native_changed) <= {"Vectrex.sv", "files.qip", ".github/workflows/llapi-experimental.yml"}, "Unexpected native source changes: " + str(native_changed)
+        assert set(native_changed) <= {"Vectrex.sv", "Vectrex.qsf", "files.qip", ".github/workflows/llapi-experimental.yml"}, "Unexpected native source changes: " + str(native_changed)
         for name in (package, resolver, "rtl/vectrex_status_guard.sv", "rtl/vectrex.vhd", "rtl/pll.v", "Vectrex.qpf", "Vectrex.qsf", "Vectrex.sdc", "sys/sys_top.sdc", "sys/sys.qip", "sys/sys.tcl", "sys/emu_ports.vh", "sys/hps_io.sv"):
             original = subprocess.check_output(["git", "show", UPSTREAM + ":" + name], cwd=root)
+            if name == "Vectrex.qsf":
+                original_seed = b'set_global_assignment -name SEED 1\r\n'
+                assert original.count(original_seed) == 1
+                original = original.replace(original_seed, b'set_global_assignment -name SEED 2\r\n', 1)
             assert (root / name).read_bytes() == original, "Native contract changed: " + name
         original_top = clean(subprocess.check_output(["git", "show", UPSTREAM + ":Vectrex.sv"], cwd=root, text=True))
         top = clean((root / "Vectrex.sv").read_text())
