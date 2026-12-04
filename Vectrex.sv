@@ -45,10 +45,13 @@ wire [1:0] vfb_profile_res;
 wire       fifo_full_led;
 wire       save_hold_reset, save_pending, save_available, save_error;
 logic [22:0] reset_timeout = 23'd0;
+wire [6:0] llapi_user_out;
+wire llapi_selected;
+wire [1:0] llapi_connected, llapi_guide_connected;
 
 // Default values for unused framework ports.
 assign ADC_BUS  = 'Z;
-assign USER_OUT = '1;
+assign USER_OUT = llapi_selected ? llapi_user_out : 7'h7f;
 assign {UART_RTS, UART_TXD, UART_DTR} = 0;
 assign {SD_SCK, SD_MOSI, SD_CS} = 'Z;
 
@@ -65,6 +68,7 @@ assign HDMI_BOB_DEINT = 0;
 `include "build_id.v"
 localparam CONF_STR = {
 	"VECTREX;;",
+	"-,LLAPI 1.2 - Default On;",
 	"-;",
 	"f1,ART;",
 	"FS1,VECBINROM;",
@@ -219,6 +223,28 @@ localparam CONF_STR = {
 	"P5-,future updates:;",
 	"P5-;",
 	"P5-,buymeacoffee.com/videodr0me;",
+	"P6,Controller Inputs;",
+	"P6-;",
+	"P6O[53:52],P1 Input,Vectrex LLAPI,USB,Analog raw LLAPI,Digital raw LLAPI;",
+	"P6O[117:116],P2 Input,Vectrex LLAPI,USB,Analog raw LLAPI,Digital raw LLAPI;",
+	"P6-;",
+	"P6-,Profiles are chosen manually.;",
+	"P6-,USB remains the fallback.;",
+	"P6-,VecVoice reserves virtual P2.;",
+	"P7,Controller Guide;",
+	"P7-;",
+	"P7-,Sampled before OSD opened:;",
+	"hDP7-,P1 LLAPI report received;",
+	"HDP7-,P1 no LLAPI report;",
+	"hEP7-,P2 LLAPI report received;",
+	"HEP7-,P2 no LLAPI report;",
+	"P7-;",
+	"P7-,Vectrex: native buttons 1-4;",
+	"P7-,and continuous X/Y axes.;",
+	"P7-,Raw: first four buttons.;",
+	"P7-,Analog uses X/Y, digital HAT.;",
+	"P7-,Pause/View: USB or keyboard.;",
+	"P7-,Detection never sets profile.;",
 	"-;",
 	"R7,Reset;",
 	"J1,Button 1,Button 2,Button 3,Button 4,Pause,View;",
@@ -277,6 +303,11 @@ pll_vfb pll_vfb
 
 wire [127:0] status, host_status, stored_status;
 wire [35:0]  settings_bus;
+// Current Custom profiles occupy 36 of their 38 reserved bits. The two
+// remaining bits in each slot are manual LLAPI input choices; status=stored
+// preserves them across video profile edits. Guard this allocation in tests.
+// Zeroed settings select native Vectrex LLAPI on both ports; USB is explicit.
+assign llapi_selected = (status[53:52] != 1) || (status[117:116] != 1);
 
 profile_settings_t    profile_settings;
 diagnostic_settings_t diagnostic_settings;
@@ -288,6 +319,7 @@ wire         menu_info_req;
 wire [7:0]   menu_info;
 wire [10:0]  ps2_key;
 wire [15:0]  joystick_0, joystick_1;
+wire [15:0]  usb_joystick_0, usb_joystick_1;
 wire         artwork_valid_125;
 (* altera_attribute = {"-name SYNCHRONIZER_IDENTIFICATION FORCED_IF_ASYNCHRONOUS"} *)
 logic artwork_valid_meta = 1'b0, artwork_valid_sync = 1'b0;
@@ -302,7 +334,8 @@ always_ff @(posedge clk_sys) begin
 end
 wire artwork_loaded = artwork_valid_sync && !artwork_valid_seen;
 // Bits 11:9 select the profile text. Bit 12 enables the selected Custom controls.
-wire [15:0] status_menu_mask = {save_available, profile_menu_mask[14:9], status[ST_SPEECH],
+wire [15:0] status_menu_mask = {save_available, llapi_guide_connected[1], llapi_guide_connected[0],
+                                profile_menu_mask[12:9], status[ST_SPEECH],
                                 profile_menu_mask[7:5], save_error, profile_menu_mask[3:0]};
 
 // At startup, wait until Main asserts reset, then completes a settings write with reset clear.
@@ -361,6 +394,7 @@ vfb_profile_resolver profile_resolver (
 wire  [1:0] buttons;
 
 wire [15:0] joya_0, joya_1;
+wire [15:0] usb_joya_0, usb_joya_1;
 wire        ioctl_wr;
 wire [24:0] ioctl_addr;
 wire [7:0]  ioctl_dout;
@@ -415,10 +449,21 @@ hps_io #(.CONF_STR(CONF_STR)) hps_io
 	.ioctl_index        (ioctl_index),
 	.ioctl_wait         (vfb_ioctl_wait),
 
-	.joystick_l_analog_0(joya_0),
-	.joystick_l_analog_1(joya_1),
-	.joystick_0         (joystick_0),
-	.joystick_1         (joystick_1)
+	.joystick_l_analog_0(usb_joya_0),
+	.joystick_l_analog_1(usb_joya_1),
+	.joystick_0         (usb_joystick_0),
+	.joystick_1         (usb_joystick_1)
+);
+
+vectrex_llapi_bridge llapi_bridge (
+	.clk_50(CLK_50M), .clk_sys(clk_sys), .reset(video_reset),
+	.osd_open(OSD_STATUS), .vblank(vfb_vblank), .port2_voice(status[ST_SPEECH]),
+	.profile_0(status[53:52]), .profile_1(status[117:116]),
+	.user_in(USER_IN), .user_out(llapi_user_out),
+	.usb_joy_0(usb_joystick_0), .usb_joy_1(usb_joystick_1),
+	.usb_axes_0(usb_joya_0), .usb_axes_1(usb_joya_1),
+	.joy_0(joystick_0), .joy_1(joystick_1), .axes_0(joya_0), .axes_1(joya_1),
+	.connected(llapi_connected), .guide_connected(llapi_guide_connected)
 );
 
 vectrex_cartridge_save cartridge_save (
