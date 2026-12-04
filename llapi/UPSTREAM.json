@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "checked_date": "2026-12-04",
+  "upstream_repository": "MiSTer-devel/Vectrex_MiSTer",
+  "upstream_branch": "master",
+  "upstream_commit": "33a82999e2ffaede20e50693db469bf9b0f57705",
+  "upstream_tree": "2644f3e1618867d0ee7cd9cb861be48dd2f0a6a2",
+  "candidate_branch": "feature/llapi12-default-on",
+  "previous_llapi_port": "No concrete public Vectrex LLAPI base identified in the checked organization/catalogue/upstream sources; not a claim about all third-party history.",
+  "driver_version": "1.2",
+  "driver_path": "llapi/rtl/llapi_protocol.sv",
+  "driver_sha256": "e25b23648bab350b452ddf95bc0c02bc0d53407a7751d3ca95de125f6c5de88a",
+  "controller_adapter_sha256": "c049811ae75104598d4872e109aef84447cbd41024aec600795968194fb48e75",
+  "atomic_mailbox_sha256": "8ea0b26b738940fc15382c4b032257bb2400003644f874b7f04abd80d9361c27",
+  "native_source_changes": [
+    "Vectrex.sv",
+    "files.qip"
+  ],
+  "native_declared_quartus": "17.0.2 Lite Edition",
+  "toolchain_selected_for_build": "raetro/quartus@sha256:55442b161163dc7723e3d4917ce046fcb682478365fe9320756c9a4ae7d7d4ce",
+  "controller_contract": {
+    "native_id": 5,
+    "raw_button_bits": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "raw_status_x_byte": 4,
+    "raw_status_y_byte": 5,
+    "raw_axis_convention": "unsigned offset binary, centre128; subtract128 before the unchanged native pot routes",
+    "y_polarity": "native top complements signed Y when nonzero; no second inversion",
+    "snapshot_data_bits_per_port": 32,
+    "ports": 2,
+    "cdc_net_bounds": 70,
+    "mailbox_preservation": "Eight assignments scoped only to llapi_snapshot_cdc; no native optimizer changes"
+  },
+  "manual_profiles": {
+    "0": "Vectrex LLAPI, default; requires native ID5",
+    "1": "USB, explicitly disables this LLAPI port",
+    "2": "Analog raw LLAPI, first four report buttons plus continuous X/Y",
+    "3": "Digital raw LLAPI, first four report buttons plus strict HAT"
+  },
+  "status_layout": {
+    "p1_input_bits": [
+      52,
+      53
+    ],
+    "p2_input_bits": [
+      116,
+      117
+    ],
+    "custom_profile_bits": 36,
+    "custom_capacity_bits": 38,
+    "custom_init_bit_unchanged": 15,
+    "guard": "Future native profile layout growth into either input field must fail validation."
+  },
+  "guide": "Last report presence sampled before OSD; does not change manual profile or claim live detection while LLAPI is paused.",
+  "usb_fallback": "Fixed native player slots; USB Pause/View and higher bits always preserved.",
+  "vecvoice": "Unchanged internal native SP0256 emulation; LLAPI P2 replacement disabled when selected, native USB path preserved.",
+  "clock_contract": {
+    "transport_hz": 50000000,
+    "native_machine_hz": 24000000,
+    "vblank": "Renderer vblank is independently synchronized into each 50MHz transport instance."
+  },
+  "destination": "_SNAC+LLAPI Enhanced/_Experimental",
+  "quartus_compiled": false,
+  "rbf_generated": false,
+  "timing_accepted": false,
+  "physical_cdc_verified": false,
+  "hardware_tested": false,
+  "stable_accepted": false,
+  "publication": "not_performed",
+  "primary_sources": [
+    "https://github.com/MiSTer-devel/Vectrex_MiSTer/tree/33a82999e2ffaede20e50693db469bf9b0f57705",
+    "https://bliss-box.com/pages/integration",
+    "https://docs.google.com/document/d/12XpxrmKYx_jgfEPyw-O2zex1kTQZZ-NSBdLO2RQPRzM/edit",
+    "https://cdn.shopify.com/s/files/1/0674/4742/3196/files/vec_480x480.png?v=1712172889",
+    "https://github.com/MiSTer-LLAPI/Saturn_MiSTer/blob/bd82d9ac2165c3a33acc0b643e94b477372465fc/Saturn.sv"
+  ],
+  "candidate_kind": "new_llapi_port",
+  "legacy_llapi_commit": null,
+  "reviewed_source_candidate": "d8612f8538111d60fedd66938c3c47a67ccfccf2",
+  "reviewed_candidate_tree": "dea65aa020024d2752409f06d2c9aa87222e2b38",
+  "reviewed_candidate_role": "Historical local source review, not a required published ancestor",
+  "default_llapi_enabled": true,
+  "osd_banner": "LLAPI 1.2 - Default On",
+  "compiler_version_required": "17.0.2 Build 602 Lite Edition",
+  "build_recipe": "llapi/BUILD-RECIPE.md",
+  "build_wrapper": "llapi/build_candidate.py",
+  "workflow": ".github/workflows/llapi-experimental.yml",
+  "native_qsf_policy": "Exact upstream bytes, including original line endings; no compiler rewrite exception",
+  "native_sdc_paths": [
+    "sys/sys_top.sdc",
+    "Vectrex.sdc"
+  ]
+}
