@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Preserve the native Vectrex compiler and timing inputs byte for byte."""
+"""Preserve native inputs, allowing only the reviewed placement-seed change."""
 from contextlib import contextmanager
 import os
 from pathlib import Path
@@ -24,6 +24,8 @@ FILES = (
 @contextmanager
 def checkout_fixture():
     originals = {name: (SOURCE_ROOT / name).read_bytes() for name in FILES}
+    upstream_qsf = subprocess.check_output(
+        ["git", "show", UPSTREAM_SHA + ":Vectrex.qsf"], cwd=SOURCE_ROOT)
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
         for name, raw in originals.items():
@@ -36,6 +38,8 @@ def checkout_fixture():
                 prefix, name = argv[2].split(":", 1)
                 if prefix != UPSTREAM_SHA:
                     raise AssertionError("Unreviewed source reference")
+                if name == "Vectrex.qsf":
+                    return upstream_qsf
                 return originals[name]
             if argv == ["git", "ls-files", "-z"]:
                 return ("\0".join(FILES) + "\0").encode()
@@ -61,12 +65,14 @@ class NativeContractTests(unittest.TestCase):
         with checkout_fixture() as (root, originals, _):
             original = originals["Vectrex.qsf"]
             variants = (original.replace(b"Lite Edition", b"Standard Edition"),
-                        original.replace(b"\r\n", b"\n"), original + b"# extra assignment\n")
+                        original.replace(b"\r\n", b"\n"), original + b"# extra assignment\n",
+                        original.replace(b"SEED 2\r\n", b"SEED 1\r\n"),
+                        original.replace(b"SEED 2\r\n", b"SEED 3\r\n"))
             for raw in variants:
                 with self.subTest(sha=__import__("hashlib").sha256(raw).hexdigest()):
                     self.assertNotEqual(raw, original)
                     (root / "Vectrex.qsf").write_bytes(raw)
-                    with self.assertRaisesRegex(RuntimeError, "exact upstream Lite Edition"):
+                    with self.assertRaisesRegex(RuntimeError, "explicit SEED 1 to 2 attempt"):
                         build.preflight("Vectrex")
 
     def test_both_native_sdcs_are_preserved_and_no_stale_build_is_accepted(self):
