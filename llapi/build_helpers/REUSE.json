@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "reference_repository": "MiSTer-LLAPI/ColecoVision_MiSTer",
+  "reference_published_commit": "1525e35196f2dfbcb25159abe736af930f2d9dd1",
+  "reference_local_commit": "ecaec98ebdd063955317a5230c63525b8e071a0f",
+  "reference_tree": "216bb0b1f717c5c880b0a194b15cfb3c6e6ceb73",
+  "adaptations": [
+    "New Vectrex port: only official upstream ancestry is required; historical reviewed candidate remains explicit",
+    "Exact upstream Lite QSF and both native SDC files preserved",
+    "Vectrex raw32, two ports, 70 scoped net bounds and eight scoped mailbox preservation assignments",
+    "Five LLAPI netlist files, ten functional cases and exact expanded source-hash inventory",
+    "Explicit default-on provenance and feature/llapi12-default-on workflow",
+    "Native-source preflight rejection fixture added; compiler version, timeouts, report retention and timing/constraint acceptance remain strict"
+  ],
+  "files": {
+    ".github/workflows/llapi-experimental.yml": {
+      "reference_path": ".github/workflows/llapi-controller-profiles.yml",
+      "reference_sha256": "3053d8429798dbe217e0f2766f995ab83e38ba55c6bb5b0f73df799e264c056e",
+      "candidate_sha256": "11a46c951bd10bb2e48bccc9444c76734195944e7a364dde9f63fb45b8bf8628",
+      "byte_identical": false
+    },
+    "llapi/build_candidate.py": {
+      "reference_path": "llapi/build_candidate.py",
+      "reference_sha256": "479b7fa68861ab3b32f9610047b70f3c935396f4e0a521ccddd63131e0d45d04",
+      "candidate_sha256": "3d218d754d94f5187ecb15f74a4fede836e8bea96400dfe737bdf49d5116212b",
+      "byte_identical": false
+    },
+    "llapi/build_helpers/evidence.py": {
+      "reference_path": "llapi/build_helpers/evidence.py",
+      "reference_sha256": "f91c44bdb9f807211484c0ffa4f0df550f5567d4b90961369dfeb2eddbf7a82e",
+      "candidate_sha256": "2e879127835f4eee4a3eee76c276bbdf258aabf2bc0648ec79aad974058feade",
+      "byte_identical": false
+    },
+    "llapi/build_helpers/functional.py": {
+      "reference_path": "llapi/build_helpers/functional.py",
+      "reference_sha256": "815056a3facde977ae340c45e4e1fb9fe13c9bd43cc3240c01c9ee7002cea680",
+      "candidate_sha256": "c0cdab6ec864e13655bdcb9d9cc5dbc8639a2d8222db9c5c85effd0b34ef9001",
+      "byte_identical": false
+    },
+    "llapi/build_helpers/latest_upstream.py": {
+      "reference_path": "llapi/build_helpers/latest_upstream.py",
+      "reference_sha256": "4128f6a9c8a0a0c165df9c5328180895ec4da7d7c41b8af0a6ab02127bc31bf8",
+      "candidate_sha256": "eaba2c679498e8da7f29eb2a3be1029d47cdc06080562c5cd5acf645aa67e104",
+      "byte_identical": false
+    },
+    "llapi/build_helpers/quartus_runner.py": {
+      "reference_path": "llapi/build_helpers/quartus_runner.py",
+      "reference_sha256": "c4d22f784abe6cb19c93f3907d97d96d1f0137a0293280b18a196d773c1eb57e",
+      "candidate_sha256": "60ffa8199650682ac27800d6926822fe445663c9a19f6cb7b88c1049f5f493e5",
+      "byte_identical": false
+    },
+    "llapi/build_helpers/test_evidence.py": {
+      "reference_path": "llapi/build_helpers/test_evidence.py",
+      "reference_sha256": "74e8c5e9a6c3d41af12c19177a8b797f8c2e26cb5fed80fbf5e9f8f4322503b2",
+      "candidate_sha256": "b15d599148aadc3d225940caf689aed171d583339565c4513ca92c75925b0826",
+      "byte_identical": false
+    },
+    "llapi/build_helpers/test_functional.py": {
+      "reference_path": "llapi/build_helpers/test_functional.py",
+      "reference_sha256": "fe6ccc47f0429d3bf816c437ef50b7609f4d047abc837073af3b77cb05114175",
+      "candidate_sha256": "0f999754d7f3f4a1d48f677ff763d2131e71a3dd44fd1ace72db053843e1117f",
+      "byte_identical": false
+    },
+    "llapi/build_helpers/test_latest_upstream.py": {
+      "reference_path": "llapi/build_helpers/test_latest_upstream.py",
+      "reference_sha256": "9896cc0c08ae65ec71c6e5a31c0e98912bb24fe899eebdba2e00724d9b7fa074",
+      "candidate_sha256": "5172905ee3d0b7ad93f5a8058a1e5c42f45c5758ef403cf3ac234570648d17ce",
+      "byte_identical": false
+    },
+    "llapi/build_helpers/test_quartus_runner.py": {
+      "reference_path": "llapi/build_helpers/test_quartus_runner.py",
+      "reference_sha256": "63524e654a81ec7cfec6bad8c2d13862cfffe12cca4fd8618e82d6bbf43f0ec6",
+      "candidate_sha256": "76193ae0cef89ed038af51071efa0d8411e5da0c7021f2ec7456e13eb7225de1",
+      "byte_identical": false
+    }
+  },
+  "new_tests": [
+    "llapi/build_helpers/test_native_contract.py"
+  ],
+  "no_quartus_build_performed": true,
+  "physical_cdc_verified": false,
+  "hardware_tested": false
+}
