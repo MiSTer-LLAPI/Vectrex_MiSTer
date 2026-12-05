@@ -10,12 +10,14 @@ REQUIRED_CASES = {
     "vectrex_decode", "vectrex_status", "mailbox_32_half7", "mailbox_32_half31",
     "llapi12_port_ack0", "llapi12_port_ack1", "vectrex_serial_half20833",
     "vectrex_serial_half31711", "cdc_inventory", "source_contracts",
+    "ascal_vcounter_equivalence",
 }
 FIXED_SOURCES = {
     "Vectrex.qpf", "Vectrex.qsf", "Vectrex.sv", "Vectrex.sdc", "files.qip",
     "rtl/videodr0me_fb/vfb_control_pkg.sv", "rtl/videodr0me_fb/vfb_profile_resolver.sv",
     "rtl/vectrex_status_guard.sv", "rtl/vectrex.vhd", "rtl/pll.v",
     "sys/emu_ports.vh", "sys/hps_io.sv", "sys/sys.qip", "sys/sys.tcl", "sys/sys_top.sdc",
+    "sys/ascal.vhd",
     ".github/workflows/llapi-experimental.yml",
 }
 

@@ -36,7 +36,7 @@ class FunctionalBindingTests(unittest.TestCase):
             archive = Path(temporary) / "archive/VALIDATION.json"
             result = functional_evidence(path, ROOT, archive)
             self.assertTrue(result["accepted"])
-            self.assertEqual(result["passed_cases"], 10)
+            self.assertEqual(result["passed_cases"], 11)
             self.assertEqual(path.read_bytes(), archive.read_bytes())
             self.assertFalse(functional_evidence(path, ROOT, archive)["accepted"])
 
@@ -52,6 +52,8 @@ class FunctionalBindingTests(unittest.TestCase):
         changed = deepcopy(good); changed["tests"][0] = changed["tests"][1]; cases.append(changed)
         changed = deepcopy(good); changed["sources_sha256"].pop("llapi/rtl/vectrex_llapi_bridge.sv"); cases.append(changed)
         changed = deepcopy(good); changed["sources_sha256"]["llapi/rtl/vectrex_llapi_bridge.sv"] = "0" * 64; cases.append(changed)
+        changed = deepcopy(good); changed["sources_sha256"].pop("sys/ascal.vhd"); cases.append(changed)
+        changed = deepcopy(good); changed["sources_sha256"]["sys/ascal.vhd"] = "0" * 64; cases.append(changed)
         changed = deepcopy(good); changed["sources_sha256"]["unexpected-file"] = "0" * 64; cases.append(changed)
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "VALIDATION.json"
