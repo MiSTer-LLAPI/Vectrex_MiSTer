@@ -16,6 +16,7 @@ from extract_native_routes import clean, connection, extract
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from build_helpers.functional import source_paths
 from build_helpers.latest_upstream import REVIEWED_SOURCE_CANDIDATE
+from build_helpers.native import reviewed_ascal_source
 
 UPSTREAM = "33a82999e2ffaede20e50693db469bf9b0f57705"
 CANONICAL = {
@@ -104,11 +105,17 @@ def main():
     except Exception as exc:
         results.append({"case": "cdc_inventory", "passed": False, "error": str(exc)})
     try:
+        log = command("ascal_vcounter_equivalence", [sys.executable, "-B", "llapi/tests/check_ascal_vcounter.py"], 60)
+        assert log.startswith("PASS "), "native scaler equivalence did not reach PASS"
+        results.append({"case": "ascal_vcounter_equivalence", "passed": True, "result": log.strip()})
+    except Exception as exc:
+        results.append({"case": "ascal_vcounter_equivalence", "passed": False, "error": str(exc)})
+    try:
         for name, digest in CANONICAL.items():
             assert hashes[name] == digest, "Changed canonical transport/mailbox/fixture: " + name
         changed = subprocess.check_output(["git", "diff", "--name-only", UPSTREAM], cwd=root, text=True).splitlines()
         native_changed = [name for name in changed if not name.startswith("llapi/")]
-        assert set(native_changed) <= {"Vectrex.sv", "Vectrex.qsf", "files.qip", ".github/workflows/llapi-experimental.yml"}, "Unexpected native source changes: " + str(native_changed)
+        assert set(native_changed) <= {"Vectrex.sv", "Vectrex.qsf", "files.qip", "sys/ascal.vhd", ".github/workflows/llapi-experimental.yml"}, "Unexpected native source changes: " + str(native_changed)
         for name in (package, resolver, "rtl/vectrex_status_guard.sv", "rtl/vectrex.vhd", "rtl/pll.v", "Vectrex.qpf", "Vectrex.qsf", "Vectrex.sdc", "sys/sys_top.sdc", "sys/sys.qip", "sys/sys.tcl", "sys/emu_ports.vh", "sys/hps_io.sv"):
             original = subprocess.check_output(["git", "show", UPSTREAM + ":" + name], cwd=root)
             if name == "Vectrex.qsf":
@@ -116,6 +123,8 @@ def main():
                 assert original.count(original_seed) == 1
                 original = original.replace(original_seed, b'set_global_assignment -name SEED 2\r\n', 1)
             assert (root / name).read_bytes() == original, "Native contract changed: " + name
+        original_ascal = subprocess.check_output(["git", "show", UPSTREAM + ":sys/ascal.vhd"], cwd=root)
+        assert (root / "sys/ascal.vhd").read_bytes() == reviewed_ascal_source(original_ascal), "Native scaler changed beyond the reviewed equivalent guard"
         original_top = clean(subprocess.check_output(["git", "show", UPSTREAM + ":Vectrex.sv"], cwd=root, text=True))
         top = clean((root / "Vectrex.sv").read_text())
         for name in ("pot_x_1", "pot_y_1", "pot_x_2", "pot_y_2", "up_1", "dn_1", "lf_1", "rt_1", "up_2", "dn_2", "lf_2", "rt_2", "speech_mode", "user_button", "view_button"):
