@@ -3,14 +3,17 @@
 This is a source candidate based on MiSTer-devel commit
 `33a82999e2ffaede20e50693db469bf9b0f57705`, the official master observed on
 4 December 2026. Its intended distribution directory is
-`_SNAC+LLAPI Enhanced/_Experimental`. This seed-2 revision has no corresponding
-RBF yet. The preceding seed-1 build generated an RBF but failed timing, as
-documented below; no physical controller or CDC acceptance is claimed.
+`_SNAC+LLAPI Enhanced/_Experimental`. Both original seed-1 and seed-2 builds
+generated an RBF but failed timing. This revision addresses the measured
+seed-2 scaler feedback path; its new FPGA/timing result is still pending.
+No physical controller or CDC acceptance is claimed.
 
 The native source changes are `Vectrex.sv`, `files.qip`, and the single
-`SEED 1` to `SEED 2` line in `Vectrex.qsf`. The machine, renderer, saved settings
-resolver, VecVoice implementation, clocks, original constraints and all other
-Quartus settings remain the pinned upstream versions.
+`SEED 1` to `SEED 2` line in `Vectrex.qsf`, plus one equivalent counter
+comparison in `sys/ascal.vhd`. The exact upstream scaler bytes with that
+single substitution are required. The machine, framebuffer renderer, saved
+settings resolver, VecVoice implementation, clocks, original constraints and
+all other Quartus settings remain the pinned upstream versions.
 The upstream README requires at least 32 MB SDRAM.
 
 ## Placement retry and original diagnostic
@@ -24,10 +27,23 @@ IP/MLAB route, both at Slow 1100mV -40C. The reported worst endpoints are not
 LLAPI endpoints; this is not a claim that the unmodified upstream would produce
 the same timing result.
 
-This revision tries placement seed 2 once, with the same RTL, clocks, SDCs and
-acceptance thresholds. The exact source guard permits only that new QSF line.
-The complete gates run again, and the first run's original artifacts remain
-available. There is no automated seed sweep, timing waiver or implied success.
+The subsequent [seed-2 run 47447835463](https://github.com/MiSTer-LLAPI/Vectrex_MiSTer/actions/runs/47447835463)
+passed compilation, functional/source checks, SDC reads and synthesis. Hold
+became nonnegative at all four corners, with a worst result of +0.080 ns, but
+setup still failed: **-0.662 ns / TNS -6.680 ns** at Slow -40C in the scaler
+`o_vcpt_pre3[2]` to `o_vcpt_pre3[7]` feedback path. The native Slow 100C report
+also showed a **-0.027 ns** framebuffer `display_valid` to tilemap write-enable
+path. These remain failures, with both original build artifacts preserved.
+
+This revision changes only the scaler wrap test from `count+1>=total` to
+`count>=total-1`, keeping seed 2. Both operands are INTEGER subtypes in
+0..4095; the intermediate -1 for total=0 is an INTEGER value, so the two
+conditions are equivalent for all **16,777,216** pairs. All clocked assignments,
+wrap priority, VRR, enables and pipeline stages remain byte-identical. The
+change removes the increment operation from the counter-to-comparator route;
+whether it improves fitted timing must be measured by the next complete build.
+It does not claim to resolve the separate framebuffer path. No clock, timing
+exception or acceptance threshold is changed. There is no automated seed sweep.
 See [BUILD-RECIPE.md](BUILD-RECIPE.md) for the exact evidence contract.
 
 ## Manual controller inputs
@@ -159,9 +175,11 @@ are checked by SHA-256. Native potentiometer, button, voice and UI expressions
 are extracted from the production top, compared with upstream and exercised
 in simulation. Original native constraints and clock/project settings are
 also checked against the pinned upstream commit, permitting only the explicit
-QSF seed change above.
+QSF seed change above. The native scaler is now included in the functional
+source inventory and must equal upstream with exactly the reviewed guard
+substitution; a separate exhaustive integer proof checks that condition.
 
-The ten suites bind their results to the exact integration, native settings,
+The eleven suites bind their results to the exact integration, native settings,
 helper and workflow source bytes. See [BUILD-RECIPE.md](BUILD-RECIPE.md) for
 the concrete Quartus 17.0.2 Build 602 Lite recipe and its rejection tests.
 The workflow independently verifies the latest official master before and

@@ -16,7 +16,9 @@ commit and tree, plus the SHA-256 of every tracked source file.
 
 The native `Vectrex.qsf` already declares **17.0.2 Lite Edition**. Its bytes,
 including line endings, must match upstream except for the explicit fitter
-`SEED 1` to `SEED 2` retry. Both `Vectrex.sdc` and
+`SEED 1` to `SEED 2` retry. The native `sys/ascal.vhd` must match upstream
+byte for byte except for the one reviewed equivalent vertical-counter guard
+described below. Both `Vectrex.sdc` and
 `sys/sys_top.sdc` must also remain exact upstream files. The build accepts no
 settings rewrite as an exception and archives settings before and after the
 compiler runs. Native clock groups, FIFO bounds and timing exceptions remain
@@ -57,12 +59,41 @@ MLAB address register. Those reported worst endpoints are outside LLAPI; this
 does not establish what a separate unmodified upstream build would measure.
 
 The original Fitter already used Standard Fit, multi-corner optimization and
-hold optimization for All Paths. This revision changes only the placement seed
-to 2 to try a different fitted result. It preserves the complete RTL, clocks,
-SDCs and acceptance thresholds, and repeats every required functional/source
-gate. No timing exception or clock constraint is changed. There is no automatic
-seed sweep or claim that timing is now fixed. A new original timing report must
-establish the result; any remaining failure stays recorded as diagnostic.
+hold optimization for All Paths. The bounded seed-2 retry preserved the RTL,
+clocks, SDCs and acceptance thresholds and repeated every gate.
+
+## Measured seed-2 failure and equivalent scaler comparison
+
+Source `8f7f18e3989f2b8916bbf4b8802646e017a9c8a9` generated an RBF in
+[run 47447835463](https://github.com/MiSTer-LLAPI/Vectrex_MiSTer/actions/runs/47447835463).
+Its original build ZIP has SHA256
+`289eae403905fb791ada1e59729c3774b993ae67b25e0bbcef9a5b8c771c7577`.
+Compilation, constraints, canonical synthesized engines and all ten then-current
+functional gates passed. Native setup was -0.542 ns; multicorner setup reached
+-0.662 ns with -6.680 ns TNS at Slow 1100mV -40C. The reported worst path
+is `ascal|o_vcpt_pre3[2]` through an increment, comparator and synchronous clear
+to `ascal|o_vcpt_pre3[7]`. All hold results passed, worst +0.080 ns.
+Another setup path at Slow 100C is -0.027 ns from framebuffer `display_valid`
+to `gen_dirty_ram[2].buf_tilemap` RAM write enable. No LLAPI endpoint appears
+in these reported worst paths; this is not an unmodified-upstream comparison.
+
+The new source retains seed 2 and changes the single scaler expression
+`o_vcpt_pre3+1>=o_vtotal` to `o_vcpt_pre3>=o_vtotal-1`. The declaration
+`SUBTYPE uint12 IS natural RANGE 0 TO 4095` makes both operands INTEGER
+subtypes. An arithmetic expression uses the base INTEGER range, including
+4096 for the old increment and -1 for the new threshold at total=0; neither
+intermediate is assigned to a uint12 signal. Equality of both conditions is
+exhausted for every pair in the domain. The complete remaining file, including
+wrap/VRR priority, enable behavior and pipeline assignments, stays exact.
+The input path from the registered total still requires timing analysis.
+
+This avoids the increment before comparison on the counter feedback route.
+It is a behavior-preserving implementation candidate, not an accepted timing
+fix. The next original native and multicorner reports must establish every
+category, including the separate framebuffer path. No false path, extra cycle,
+clock reduction, threshold relaxation or automatic seed sweep is introduced.
+`build_helpers/native.py` permits only this exact native-source substitution;
+unit tests reject omitted, changed, duplicated or additional edits.
 
 ## Required sequence
 
@@ -71,7 +102,7 @@ branch `feature/llapi12-default-on`. It uses a full-history checkout and
 read-only repository permissions. It performs these steps in order:
 
 1. Run the build-helper rejection tests.
-2. Run all ten Vectrex functional suites and produce their original receipt.
+2. Run all eleven Vectrex functional suites and produce their original receipt.
 3. Query the live official `master` ref and reject any changed or unavailable
    upstream. This is an actual remote query, with no cached-ref fallback.
 4. Run the build wrapper, which repeats that query before the image download
@@ -80,10 +111,11 @@ read-only repository permissions. It performs these steps in order:
 5. Upload separate original functional, upstream-query and build-evidence
    artifacts, including diagnostic evidence when a stage fails.
 
-The functional receipt must include exactly the ten reviewed cases, all
+The functional receipt must include exactly the eleven reviewed cases, all
 passing: decoder, native status/default selection, two mailbox clock ratios,
 both protocol acknowledgement forms, two complete serial/core clock ratios,
-the CDC query inventory and source contracts. Its source hash inventory binds
+the CDC query inventory, the exhaustive native scaler predicate equivalence,
+and source contracts. Its source hash inventory binds
 the native integration and compiler settings, all LLAPI code and test helpers,
 provenance manifest, and the actual workflow. Missing, extra, stale, duplicated
 or failed evidence rejects the build before invoking Docker.
@@ -153,7 +185,8 @@ The wrapper and rejection gates derive from the verified Coleco recipe tree
 `216bb0b1f717c5c880b0a194b15cfb3c6e6ceb73`, published at
 `MiSTer-LLAPI/ColecoVision_MiSTer@1525e35196f2dfbcb25159abe736af930f2d9dd1`.
 Vectrex-specific differences are explicit: new-port provenance, exact native
-Lite QSF with the explicit seed-only exception, both native SDCs, five netlist files, ten functional cases, the
+Lite QSF with the explicit seed-only exception, both native SDCs, the explicitly
+reviewed native scaler guard, five netlist files, eleven functional cases, the
 32-bit/70-bound mailbox and the default-on workflow branch. See
 `build_helpers/REUSE.json` for source and adapted-file hashes.
 

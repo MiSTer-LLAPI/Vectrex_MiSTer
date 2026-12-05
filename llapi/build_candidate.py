@@ -16,6 +16,7 @@ from build_helpers.evidence import (
     constraints_evidence, fresh_file, sha256, synthesis_evidence, timing_evidence,
 )
 from build_helpers.functional import functional_evidence
+from build_helpers.native import reviewed_ascal_source
 from build_helpers.latest_upstream import (
     REVIEWED_SOURCE_CANDIDATE, UPSTREAM_REPOSITORY, UPSTREAM_SHA, latest_upstream_evidence,
 )
@@ -141,6 +142,9 @@ def preflight(revision):
         upstream_sdc = subprocess.check_output(["git", "show", UPSTREAM_SHA + ":" + name], cwd=ROOT)
         if (ROOT / name).read_bytes() != upstream_sdc:
             raise RuntimeError("An upstream native SDC was modified: " + name)
+    upstream_ascal = subprocess.check_output(["git", "show", UPSTREAM_SHA + ":sys/ascal.vhd"], cwd=ROOT)
+    if (ROOT / "sys/ascal.vhd").read_bytes() != reviewed_ascal_source(upstream_ascal):
+        raise RuntimeError("Native scaler differs beyond the reviewed equivalent counter guard")
     for directory in ("output_files", "db", "incremental_db"):
         path = ROOT / directory
         if path.exists() and any(path.iterdir()):
@@ -165,6 +169,8 @@ def build_candidate(revision, output, functional_receipt=None):
         "reviewed_candidate_role": "Historical local source review, not an ancestry requirement",
         "reviewed_qsf_change": "Only fitter SEED 1 to 2; all other upstream 17.0.2 Lite Edition QSF bytes required",
         "placement_seed": 2,
+        "reviewed_native_change": "sys/ascal.vhd: o_vcpt_pre3+1>=o_vtotal becomes o_vcpt_pre3>=o_vtotal-1; all other bytes unchanged",
+        "native_change_equivalence": "All 16777216 uint12 count/total predicate pairs; no clocked-state or priority change",
         "build_image": BUILD_IMAGE, "expected_build_image": BUILD_IMAGE,
         "reported_build_image": os.environ.get("BUILD_IMAGE"),
         "compiler_version_passed": False,
