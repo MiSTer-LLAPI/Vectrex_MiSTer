@@ -91,7 +91,7 @@
   "build_recipe": "llapi/BUILD-RECIPE.md",
   "build_wrapper": "llapi/build_candidate.py",
   "workflow": ".github/workflows/llapi-experimental.yml",
-  "native_qsf_policy": "Only fitter SEED changes from 1 to 3; all other upstream bytes including original line endings are exact, with no compiler rewrite exception. Relative to ee6722a, only the seed changes from 2 to 3; the reviewed scaler expression and all remaining logic are preserved.",
+  "native_qsf_policy": "Only fitter SEED changes from upstream 1 to 2; all other upstream bytes including original CRLF are exact, with no compiler rewrite exception. Relative to the failed 8bfa127 seed-3 attempt, explicitly restore seed 2 and change only the reviewed modular hacc RHS; retain the equivalent vertical counter guard.",
   "native_sdc_paths": [
     "sys/sys_top.sdc",
     "Vectrex.sdc"
@@ -118,6 +118,40 @@
     "bounded_retry_count": 1,
     "automatic_seed_sweep": false,
     "retry_scope": "One explicitly reviewed seed-3 placement attempt on the unchanged ee6722a logic; no further seed selected automatically",
+    "result": "failed_timing",
+    "measured_source_commit": "8bfa127fb07f80fa771fc6241d175114c44d41b8",
+    "measured_source_tree": "93845304e15355205b941a04fb7419a5a1b72b74",
+    "measured_run_id": 47498487154,
+    "measured_build_artifact_id": 15924922020,
+    "measured_build_archive_sha256": "b2400994029f78ceb6ed54e5f536388d2a98a026ddebe5f2a5b9d9cafcebe03e",
+    "measured_native_setup_slack_ns": -0.243,
+    "measured_multicorner_setup_slack_ns": -0.627,
+    "measured_multicorner_setup_tns_ns": -4.818,
+    "measured_multicorner_hold_slack_ns": 0.086,
+    "measured_multicorner_report_sha256": "34a8e2df892a732e671573d995807577893749f351783324a0f3c9a84ca102b7",
+    "measured_reported_worst_paths": [
+      "Native HDMI horizontal polyphase o_h_poly_t.b0[11] through Add172 and Add176 to o_h_poly_pix.b[7], -0.627 ns Slow -40C and -0.243 ns Slow 100C",
+      "Native VFB wide_halo line_coord_q.rows_done[6] through visibility logic to line_decode_q.any_visible, -0.006 ns Slow -40C"
+    ],
+    "timing_accepted": false,
+    "rbf_accepted": false
+  },
+  "logic_timing_candidate": {
+    "placement_seed": 2,
+    "previous_placement_seed": 3,
+    "parent_source_commit": "8bfa127fb07f80fa771fc6241d175114c44d41b8",
+    "parent_source_tree": "93845304e15355205b941a04fb7419a5a1b72b74",
+    "parent_run_id": 47498487154,
+    "parent_timing_accepted": false,
+    "measured_seed2_source_commit": "ee6722a878ad74eaae170a1fe2ac9c934a24c14d",
+    "measured_seed2_source_tree": "988ea889044aaf937c94815d9429d42b63bc929c",
+    "measured_seed2_run_id": 47494118393,
+    "rtl_scope": "Only sCOPY ELSE o_hacc_next modular RHS reassociation; retain the reviewed vertical counter guard",
+    "qsf_scope": "Explicitly revert the failed seed 3 to the measured seed 2; every other QSF byte preserved",
+    "clocks_sdc_latency_and_priorities_changed": false,
+    "polyphase_and_framebuffer_changed": false,
+    "acceptance_thresholds_changed": false,
+    "automatic_seed_sweep": false,
     "result": "pending_new_build"
   }
 }

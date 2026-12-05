@@ -16,10 +16,11 @@ commit and tree, plus the SHA-256 of every tracked source file.
 
 The native `Vectrex.qsf` already declares **17.0.2 Lite Edition**. Its bytes,
 including line endings, must match upstream except for the explicit fitter
-`SEED 1` to `SEED 3` retry. Relative to the measured `ee6722a` source, this is
-the single `SEED 2` to `SEED 3` line change. The native `sys/ascal.vhd` must match upstream
-byte for byte except for the one reviewed equivalent vertical-counter guard
-described below. Both `Vectrex.sdc` and
+`SEED 1` to `SEED 2` setting. Relative to the failed `8bfa127` source, this
+explicitly restores the measured seed-2 setting with a single byte change.
+The native `sys/ascal.vhd` must match upstream byte for byte except for the
+reviewed equivalent vertical-counter guard and the modular horizontal
+accumulator reassociation described below. Both `Vectrex.sdc` and
 `sys/sys_top.sdc` must also remain exact upstream files. The build accepts no
 settings rewrite as an exception and archives settings before and after the
 compiler runs. Native clock groups, FIFO bounds and timing exceptions remain
@@ -41,7 +42,7 @@ the named container and records whether cleanup succeeded. A cleanup failure
 prevents the next compiler stage.
 
 The native project revision is `Vectrex`. It is built once with the reviewed
-seed-3 settings, followed by a separate `--multicorner=on --do_report_timing` pass.
+seed-2 settings, followed by a separate `--multicorner=on --do_report_timing` pass.
 The four required corners are Slow/Fast 1100 mV at −40°C and 100°C, matching
 the native temperature assignments. No original SDC or runtime clock mode is
 silently replaced to obtain a positive result.
@@ -93,7 +94,8 @@ It is a behavior-preserving implementation candidate, not an accepted timing
 fix. Every original native and multicorner report must establish every
 category, including the separate framebuffer path. No false path, extra cycle,
 clock reduction, threshold relaxation or automatic seed sweep is introduced.
-`build_helpers/native.py` permits only this exact native-source substitution;
+That source permitted only this exact native-source substitution. The next
+logic candidate below retains it and adds only one other proved expression;
 unit tests reject omitted, changed, duplicated or additional edits.
 
 ## Measured scaler result and one seed-3 attempt
@@ -121,14 +123,78 @@ to `o_vpixq_pre[3].b[5]`, with -0.037 ns slack and -0.064 ns domain TNS.
 The framebuffer clock now has positive setup slack at all four corners, with
 a minimum of +0.070 ns. The original reports and failure remain unchanged.
 
-This revision makes one explicit placement attempt at **seed 3** on exactly
-that measured logic. `sys/ascal.vhd`, every other HDL file, clocks, SDCs, QPF,
-QIP and compiler options are unchanged from `ee6722a`; only the QSF seed byte
-changes from 2 to 3. The preflight, functional source contract, build receipt
-and provenance manifest pin that seed. Tests reject seeds 1, 2 and 4, extra
-native changes, a contradictory retry manifest, and a functional receipt
-carrying the old seed-2 QSF hash. There is one attempt and no automatic sweep.
-Its FPGA and timing result is pending; no earlier failed build is promoted.
+The single **seed-3** placement attempt retained that exact measured logic.
+Source `8bfa127fb07f80fa771fc6241d175114c44d41b8`, tree
+`93845304e15355205b941a04fb7419a5a1b72b74`, was measured in
+[run 47498487154](https://github.com/MiSTer-LLAPI/Vectrex_MiSTer/actions/runs/47498487154).
+Its original build artifact is `15924922020`, SHA256
+`b2400994029f78ceb6ed54e5f536388d2a98a026ddebe5f2a5b9d9cafcebe03e`.
+Compilation, multicorner analysis, eleven functional cases/46 source hashes,
+constraints and synthesis completed, but setup failed. Native worst setup
+was -0.243 ns and multicorner worst setup was -0.627 ns. The other four
+timing categories passed; multicorner worst hold was +0.086 ns.
+
+At both Slow corners, the reported worst HDMI path ran from
+`o_h_poly_t.b0[11]` through `Add172`, `Add176` and `bound` to
+`o_h_poly_pix.b[7]`: -0.627 ns/TNS -4.818 ns at -40C and
+-0.243 ns/TNS -1.870 ns at 100C. VFB also failed at -40C by -0.006 ns,
+from `wide_halo|line_coord_q.rows_done[6]` through visibility logic to
+`line_decode_q.any_visible`. The report retains only one worst path per
+clock; it does not prove that the preceding hacc path is now positive.
+The original reports and rejected RBF remain immutable diagnostic evidence.
+
+## Measured hacc path and exact modular reassociation
+
+This candidate descends from the failed seed-3 source and explicitly restores
+**seed 2**, the better measured placement baseline. It preserves the previous
+vertical-counter guard and changes only this RHS in the `sCOPY` ELSE branch:
+
+```vhdl
+-- Original RHS:
+o_hacc_next<=(dif_v + 2*o_ihsize + (4*OHRESH)) MOD (4*OHRESH);
+-- Reviewed RHS:
+o_hacc_next<=(o_hacc_next + (2*o_ihsize - 2*o_hsize) + (4*OHRESH)) MOD (4*OHRESH);
+```
+
+The measured seed-2 cold path crosses two successive adders, `Add93` then
+`Add95`, on the `o_hacc_next` feedback route. The reassociation makes the
+size difference independent of that registered feedback value. Whether the
+compiler maps this to a faster path requires a new fitted build. The separate
+seed-2 hot violation (-0.037 ns) and every other clock/corner remain mandatory
+gates; this change does not establish timing acceptance in advance.
+
+`dif_v`, its comparison, the THEN assignment without MOD, `o_hacc`, carries,
+enable behavior and all clocked priorities remain byte-identical. No polyphase
+rounding or framebuffer logic changes. Clocks, SDCs, QPF, QIP, compiler options,
+thresholds and pipeline latency remain unchanged. `build_helpers/native.py`
+allows exactly the two reviewed substitutions relative to official upstream.
+The manifest records the failed seed-3 result separately from this pending
+logic candidate; no automatic seed sweep or additional seed is selected.
+
+The proof uses the actual INTEGER subtypes, not implicit bit-vector wrapping.
+Let `M=4*OHRESH`, `a=o_hacc_next`, `h=o_hsize`, `i=o_ihsize`, `x=a-2h`, and
+`z=x+2i`. The declared domains are `a=0..M-1`, `h,i=0..4095`, with
+`OHRESH` in `{1024,2048,4096}`. The unchanged value is
+`d=(x+2M) MOD 2M`. Exhausting every possible `x` establishes `d=x+qM`,
+where `q` is 0 or 2. Substitution gives the original RHS as
+`(z+qM+M) MOD M` and the reviewed RHS as `(z+M) MOD M`.
+
+`llapi/tests/check_ascal_hacc.py` uses only the Python standard library. It
+exhausts all **53,242 x values** and all **155,624 (z,q) combinations** in
+containing intervals, checking loop coverage explicitly. This finite
+factorization proves all **481,036,337,152 declared (a,h,i) triples**;
+unreachable combinations only widen the proof. It also checks INTEGER
+intermediate bounds, including negative values and zero input sizes.
+Actual changed-expression intermediates lie within -8190..49151; the wider
+synthetic projection reaches 73725, also within INTEGER base range. Positive
+divisors make Python `%` match VHDL `MOD`, including negative numerators.
+No implicit range truncation is introduced in the unchanged THEN assignment.
+
+The build-helper tests reject a reverted/changed RHS, wrong modulus or sign,
+missing MOD, changed carry guard or THEN behavior, omitted proof domains or
+endpoints, wrong seed, contradictory provenance and stale source receipts.
+Functional receipts now require twelve cases and 47 source hashes, including
+the new proof. Every build still needs fresh complete timing evidence.
 
 ## Required sequence
 
@@ -137,7 +203,7 @@ branch `feature/llapi12-default-on`. It uses a full-history checkout and
 read-only repository permissions. It performs these steps in order:
 
 1. Run the build-helper rejection tests.
-2. Run all eleven Vectrex functional suites and produce their original receipt.
+2. Run all twelve Vectrex functional suites and produce their original receipt.
 3. Query the live official `master` ref and reject any changed or unavailable
    upstream. This is an actual remote query, with no cached-ref fallback.
 4. Run the build wrapper, which repeats that query before the image download
@@ -146,11 +212,11 @@ read-only repository permissions. It performs these steps in order:
 5. Upload separate original functional, upstream-query and build-evidence
    artifacts, including diagnostic evidence when a stage fails.
 
-The functional receipt must include exactly the eleven reviewed cases, all
+The functional receipt must include exactly the twelve reviewed cases, all
 passing: decoder, native status/default selection, two mailbox clock ratios,
 both protocol acknowledgement forms, two complete serial/core clock ratios,
 the CDC query inventory, the exhaustive native scaler predicate equivalence,
-and source contracts. Its source hash inventory binds
+the complete modular hacc equivalence proof, and source contracts. Its source hash inventory binds
 the native integration and compiler settings, all LLAPI code and test helpers,
 provenance manifest, and the actual workflow. Missing, extra, stale, duplicated
 or failed evidence rejects the build before invoking Docker.
@@ -198,7 +264,7 @@ protect only `llapi_snapshot_cdc` against unwanted register duplication,
 merging, retiming and asynchronous pipelining. The Tcl fixture models actual
 Quartus query expansion, including `~DUPLICATE` endpoints, and rejects unsafe
 assignment mutations. Native optimization options remain unchanged; the only
-placement change is the explicit seed retry above.
+placement change is the explicit restoration of seed 2 described above.
 
 `BUILD.json` records commands, versions, source/settings/report hashes,
 functional provenance, five-category and multicorner timing, constraints,
@@ -221,7 +287,7 @@ The wrapper and rejection gates derive from the verified Coleco recipe tree
 `MiSTer-LLAPI/ColecoVision_MiSTer@1525e35196f2dfbcb25159abe736af930f2d9dd1`.
 Vectrex-specific differences are explicit: new-port provenance, exact native
 Lite QSF with the explicit seed-only exception, both native SDCs, the explicitly
-reviewed native scaler guard, five netlist files, eleven functional cases, the
+reviewed native scaler substitutions, five netlist files, twelve functional cases, the
 32-bit/70-bound mailbox and the default-on workflow branch. See
 `build_helpers/REUSE.json` for source and adapted-file hashes.
 

@@ -16,7 +16,7 @@ from build_helpers.evidence import (
     constraints_evidence, fresh_file, sha256, synthesis_evidence, timing_evidence,
 )
 from build_helpers.functional import functional_evidence
-from build_helpers.native import reviewed_ascal_source
+from build_helpers.native import reviewed_ascal_source, reviewed_logic_manifest
 from build_helpers.latest_upstream import (
     REVIEWED_SOURCE_CANDIDATE, UPSTREAM_REPOSITORY, UPSTREAM_SHA, latest_upstream_evidence,
 )
@@ -125,16 +125,18 @@ def preflight(revision):
     if not all(name in active for name in required) or re.search(r"SYSTEMVERILOG_FILE\s+rtl/llapi\.sv", active):
         raise RuntimeError("Vectrex sources do not select the reviewed LLAPI transport and constraints")
     # Preserve the upstream compiler edition and every byte except the one
-    # reviewed placement retry, SEED 1 to 3. Compiler rewrites remain forbidden.
+    # reviewed SEED 1 to 2 setting, restored after the failed seed-3 attempt.
+    # Compiler rewrites remain forbidden.
     upstream_qsf = subprocess.check_output(["git", "show", UPSTREAM_SHA + ":Vectrex.qsf"], cwd=ROOT)
     edition = b'LAST_QUARTUS_VERSION "17.0.2 Lite Edition"'
     original_seed = b'set_global_assignment -name SEED 1\r\n'
-    expected_qsf = upstream_qsf.replace(original_seed, b'set_global_assignment -name SEED 3\r\n', 1)
+    expected_qsf = upstream_qsf.replace(original_seed, b'set_global_assignment -name SEED 2\r\n', 1)
     if upstream_qsf.count(edition) != 1 or upstream_qsf.count(original_seed) != 1 or (ROOT / "Vectrex.qsf").read_bytes() != expected_qsf:
-        raise RuntimeError("Vectrex QSF differs from upstream beyond the explicit SEED 1 to 3 attempt")
-    retry = json.loads((ROOT / "llapi/UPSTREAM.json").read_text()).get("placement_retry", {})
-    if retry.get("seed") != 3 or retry.get("previous_seed") != 2 or retry.get("bounded_retry_count") != 1 or retry.get("automatic_seed_sweep") is not False:
-        raise RuntimeError("Vectrex manifest does not declare the single reviewed seed-3 retry")
+        raise RuntimeError("Vectrex QSF differs from upstream beyond the explicit SEED 1 to 2 setting")
+    try:
+        reviewed_logic_manifest(json.loads((ROOT / "llapi/UPSTREAM.json").read_text()))
+    except ValueError as exc:
+        raise RuntimeError(str(exc)) from exc
     qsf = (ROOT / "Vectrex.qsf").read_text()
     for setting, value in (("MIN_CORE_JUNCTION_TEMP", "-40"), ("MAX_CORE_JUNCTION_TEMP", "100")):
         if not re.search(r"^\s*set_global_assignment\s+-name\s+" + setting + r'\s+"?' + value + r'"?\s*$', qsf, re.M):
@@ -147,7 +149,7 @@ def preflight(revision):
             raise RuntimeError("An upstream native SDC was modified: " + name)
     upstream_ascal = subprocess.check_output(["git", "show", UPSTREAM_SHA + ":sys/ascal.vhd"], cwd=ROOT)
     if (ROOT / "sys/ascal.vhd").read_bytes() != reviewed_ascal_source(upstream_ascal):
-        raise RuntimeError("Native scaler differs beyond the reviewed equivalent counter guard")
+        raise RuntimeError("Native scaler differs beyond the two reviewed equivalent substitutions")
     for directory in ("output_files", "db", "incremental_db"):
         path = ROOT / directory
         if path.exists() and any(path.iterdir()):
@@ -170,10 +172,10 @@ def build_candidate(revision, output, functional_receipt=None):
         "driver_verified": False, "latest_upstream_passed": False, "functional_passed": False,
         "reviewed_source_candidate": REVIEWED_SOURCE_CANDIDATE,
         "reviewed_candidate_role": "Historical local source review, not an ancestry requirement",
-        "reviewed_qsf_change": "Only fitter SEED 1 to 3; all other upstream 17.0.2 Lite Edition QSF bytes required",
-        "placement_seed": 3,
-        "reviewed_native_change": "sys/ascal.vhd: o_vcpt_pre3+1>=o_vtotal becomes o_vcpt_pre3>=o_vtotal-1; all other bytes unchanged",
-        "native_change_equivalence": "All 16777216 uint12 count/total predicate pairs; no clocked-state or priority change",
+        "reviewed_qsf_change": "Only fitter SEED 1 to 2; all other upstream 17.0.2 Lite Edition QSF bytes required",
+        "placement_seed": 2,
+        "reviewed_native_change": "sys/ascal.vhd: equivalent vertical counter guard and sCOPY ELSE modular hacc RHS reassociation; all other bytes unchanged",
+        "native_change_equivalence": "All 16777216 uint12 counter predicates and a complete finite integer proof covering 481036337152 hacc input triples; no clocked-state or priority change",
         "build_image": BUILD_IMAGE, "expected_build_image": BUILD_IMAGE,
         "reported_build_image": os.environ.get("BUILD_IMAGE"),
         "compiler_version_passed": False,

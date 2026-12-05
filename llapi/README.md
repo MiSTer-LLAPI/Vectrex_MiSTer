@@ -5,14 +5,17 @@ This is a source candidate based on MiSTer-devel commit
 5 December 2026. Its intended distribution directory is
 `_SNAC+LLAPI Enhanced/_Experimental`. The original seed-1 and seed-2 builds,
 and the seed-2 build with the equivalent scaler comparison, generated RBFs
-but failed timing. This revision makes one measured placement retry at seed 3
-with the last build's logic unchanged; its FPGA/timing result is pending.
+but failed timing. The subsequent seed-3 attempt also failed timing.
+This revision explicitly restores the better measured seed-2 setting and
+reassociates one modular scaler expression, with its integer equivalence
+proved over the complete declared domain. Its new FPGA/timing result is pending.
 No physical controller or CDC acceptance is claimed.
 
 The native source changes are `Vectrex.sv`, `files.qip`, and the single
-`SEED 1` to `SEED 3` line in `Vectrex.qsf`, plus one equivalent counter
-comparison in `sys/ascal.vhd`. The exact upstream scaler bytes with that
-single substitution are required. The machine, framebuffer renderer, saved
+`SEED 1` to `SEED 2` line in `Vectrex.qsf`, plus two equivalent expressions
+in `sys/ascal.vhd`: the retained vertical-counter comparison and a horizontal
+accumulator reassociation. The exact upstream scaler bytes with those two
+substitutions are required. The machine, framebuffer renderer, saved
 settings resolver, VecVoice implementation, clocks, original constraints and
 all other Quartus settings remain the pinned upstream versions.
 The upstream README requires at least 32 MB SDRAM.
@@ -52,12 +55,31 @@ remained **-0.037 ns / domain TNS -0.064 ns**. All framebuffer setup paths
 passed, with a worst margin of +0.070 ns. Hold, recovery, removal and pulse
 width passed, but the build remains rejected because setup is negative.
 
-The current revision changes only the placement seed from **2 to 3** relative
-to that measured source. The equivalent scaler comparison, all other RTL,
-clocks, timing exceptions and thresholds remain unchanged. The manifest,
-source guards and BUILD receipt pin a single seed-3 attempt; prior-seed
-functional evidence is rejected. There is no automated seed sweep and no
-promotion of the failed RBF while waiting for the new measurements.
+The single seed-3 attempt from
+`8bfa127fb07f80fa771fc6241d175114c44d41b8` was measured in
+[run 47498487154](https://github.com/MiSTer-LLAPI/Vectrex_MiSTer/actions/runs/47498487154).
+Compilation, constraints, synthesis and eleven functional cases passed, but
+native setup was -0.243 ns and multicorner setup reached **-0.627 ns / TNS
+-4.818 ns**. The worst HDMI path was horizontal polyphase final arithmetic;
+VFB also failed by -0.006 ns at Slow -40C. The other four timing categories
+passed. The generated RBF remains rejected and its original evidence is retained.
+
+This revision descends from that failed source, explicitly returns the QSF
+seed from **3 to 2**, and changes only the modular `o_hacc_next` RHS in the
+`sCOPY` ELSE branch. The measured seed-2 feedback path crossed two adders;
+the reassociation computes the input/output size difference independently
+of the feedback value. An exhaustive finite INTEGER proof covers all
+481,036,337,152 declared input triples through complete projections, with
+no new dependency. The existing guard, THEN assignment, carry, enables,
+clocked priorities, previous counter comparison and pipeline latency stay
+exact. No polyphase or framebuffer logic, clock, SDC or threshold changes.
+
+The manifest, source guards and BUILD receipt pin this exact logic candidate
+on restored seed 2. Functional evidence must match the new twelve cases and
+47 source hashes. A proof of equivalent behavior does not prove a faster
+fitted implementation: the separate hot scaler violation and every native
+and multicorner category still require new successful measurements.
+There is no automated seed sweep or promotion of an earlier failed RBF.
 See [BUILD-RECIPE.md](BUILD-RECIPE.md) for the exact evidence contract.
 
 ## Manual controller inputs
@@ -190,11 +212,12 @@ are extracted from the production top, compared with upstream and exercised
 in simulation. Original native constraints and clock/project settings are
 also checked against the pinned upstream commit, permitting only the explicit
 QSF seed change above. The native scaler is now included in the functional
-source inventory and must equal upstream with exactly the reviewed guard
-substitution; a separate exhaustive integer proof checks that condition.
+source inventory and must equal upstream with exactly the two reviewed
+substitutions. Separate complete INTEGER proofs check the counter predicate
+and modular accumulator expression, including zero and boundary values.
 
-The eleven suites bind their results to the exact integration, native settings,
-helper and workflow source bytes. See [BUILD-RECIPE.md](BUILD-RECIPE.md) for
+The twelve suites bind their results to the exact bytes of all 47 files for
+integration, native settings, helpers and the workflow. See [BUILD-RECIPE.md](BUILD-RECIPE.md) for
 the concrete Quartus 17.0.2 Build 602 Lite recipe and its rejection tests.
 The workflow independently verifies the latest official master before and
 after downloading the pinned compiler image. It retains original settings,
