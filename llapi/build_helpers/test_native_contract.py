@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Preserve native bytes, allowing only the reviewed seed and scaler guard."""
+"""Preserve native bytes, allowing only seed 2 and two equivalent substitutions."""
 from contextlib import contextmanager
 import json
 import os
@@ -13,7 +13,12 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import build_candidate as build
 from build_helpers.latest_upstream import UPSTREAM_SHA
-from build_helpers.native import ASCAL_ORIGINAL_GUARD, ASCAL_REVIEWED_GUARD, reviewed_ascal_source
+from build_helpers.native import (
+    ASCAL_ORIGINAL_GUARD, ASCAL_REVIEWED_GUARD, ASCAL_ORIGINAL_HACC,
+    ASCAL_REVIEWED_HACC, reviewed_ascal_source,
+)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
+import check_ascal_hacc as hacc
 
 SOURCE_ROOT = Path(__file__).resolve().parents[2]
 FILES = (
@@ -73,14 +78,14 @@ class NativeContractTests(unittest.TestCase):
             original = originals["Vectrex.qsf"]
             variants = (original.replace(b"Lite Edition", b"Standard Edition"),
                         original.replace(b"\r\n", b"\n"), original + b"# extra assignment\n",
-                        original.replace(b"SEED 3\r\n", b"SEED 1\r\n"),
-                        original.replace(b"SEED 3\r\n", b"SEED 2\r\n"),
-                        original.replace(b"SEED 3\r\n", b"SEED 4\r\n"))
+                        original.replace(b"SEED 2\r\n", b"SEED 1\r\n"),
+                        original.replace(b"SEED 2\r\n", b"SEED 3\r\n"),
+                        original.replace(b"SEED 2\r\n", b"SEED 4\r\n"))
             for raw in variants:
                 with self.subTest(sha=__import__("hashlib").sha256(raw).hexdigest()):
                     self.assertNotEqual(raw, original)
                     (root / "Vectrex.qsf").write_bytes(raw)
-                    with self.assertRaisesRegex(RuntimeError, "explicit SEED 1 to 3 attempt"):
+                    with self.assertRaisesRegex(RuntimeError, "explicit SEED 1 to 2 setting"):
                         build.preflight("Vectrex")
 
     def test_both_native_sdcs_are_preserved_and_no_stale_build_is_accepted(self):
@@ -96,37 +101,106 @@ class NativeContractTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "fresh build checkout"):
                 build.preflight("Vectrex")
 
-    def test_manifest_declares_one_seed_three_retry_without_a_sweep(self):
+    def test_manifest_requires_exact_logic_candidate_and_restored_seed_two(self):
         with checkout_fixture() as (root, originals, _):
             path = root / "llapi/UPSTREAM.json"
-            for key, value in (("seed", 2), ("seed", 4), ("previous_seed", 1),
-                               ("bounded_retry_count", 2), ("automatic_seed_sweep", True)):
+            for key, value in (("placement_seed", 3), ("placement_seed", 4),
+                               ("placement_seed", 2.0), ("previous_placement_seed", 1),
+                               ("parent_source_commit", "0" * 40),
+                               ("parent_source_tree", "0" * 40),
+                               ("parent_run_id", 47494118393),
+                               ("parent_timing_accepted", True),
+                               ("measured_seed2_source_commit", "1" * 40),
+                               ("clocks_sdc_latency_and_priorities_changed", True),
+                               ("polyphase_and_framebuffer_changed", True),
+                               ("automatic_seed_sweep", True)):
                 manifest = json.loads(originals["llapi/UPSTREAM.json"])
-                manifest["placement_retry"][key] = value
+                manifest["logic_timing_candidate"][key] = value
                 path.write_text(json.dumps(manifest))
-                with self.subTest(key=key, value=value), self.assertRaisesRegex(RuntimeError, "single reviewed seed-3 retry"):
+                with self.subTest(key=key, value=value), self.assertRaisesRegex(RuntimeError, "exact reviewed hacc candidate"):
                     build.preflight("Vectrex")
+            manifest = json.loads(originals["llapi/UPSTREAM.json"])
+            manifest["placement_retry"]["result"] = "pending_new_build"
+            path.write_text(json.dumps(manifest))
+            with self.assertRaisesRegex(RuntimeError, "seed-3 placement failure"):
+                build.preflight("Vectrex")
 
-    def test_scaler_allows_only_the_exact_reviewed_comparison(self):
+    def test_scaler_allows_only_the_two_exact_reviewed_substitutions(self):
         with checkout_fixture() as (root, originals, _):
             original = originals["sys/ascal.vhd"]
             variants = (
                 original.replace(ASCAL_REVIEWED_GUARD, ASCAL_ORIGINAL_GUARD),
                 original.replace(ASCAL_REVIEWED_GUARD, b"IF o_vcpt_pre3>o_vtotal-1 THEN"),
                 original.replace(ASCAL_REVIEWED_GUARD, b"IF o_vcpt_pre3>=o_vtotal THEN"),
+                original.replace(ASCAL_REVIEWED_HACC, ASCAL_ORIGINAL_HACC),
+                original.replace(ASCAL_REVIEWED_HACC,
+                                 ASCAL_REVIEWED_HACC.replace(b" - 2*o_hsize", b" + 2*o_hsize")),
+                original.replace(ASCAL_REVIEWED_HACC,
+                                 ASCAL_REVIEWED_HACC.replace(b"2*o_ihsize", b"o_ihsize")),
+                original.replace(ASCAL_REVIEWED_HACC,
+                                 ASCAL_REVIEWED_HACC.replace(b"MOD (4*OHRESH)", b"MOD (8*OHRESH)")),
+                original.replace(ASCAL_REVIEWED_HACC,
+                                 ASCAL_REVIEWED_HACC.replace(b" MOD (4*OHRESH)", b"")),
+                original.replace(b"IF dif_v>=4*OHRESH THEN", b"IF dif_v>4*OHRESH THEN"),
+                original.replace(b"o_hacc_next<=o_hacc_next + 2*o_ihsize;",
+                                 b"o_hacc_next<=(o_hacc_next + 2*o_ihsize) MOD (4*OHRESH);"),
                 original.replace(b"o_vcpt_pre3<=o_vsstart;", b"o_vcpt_pre3<=0;"),
                 original + b"\n-- unrelated edit\n",
             )
             for raw in variants:
                 self.assertNotEqual(raw, original)
                 (root / "sys/ascal.vhd").write_bytes(raw)
-                with self.assertRaisesRegex(RuntimeError, "reviewed equivalent counter guard"):
+                with self.assertRaisesRegex(RuntimeError, "two reviewed equivalent substitutions"):
                     build.preflight("Vectrex")
+                with self.assertRaisesRegex(ValueError, "two reviewed equivalent substitutions"):
+                    hacc.verify(root)
 
     def test_scaler_transform_rejects_missing_or_duplicated_original_guard(self):
         for raw in (b"", ASCAL_ORIGINAL_GUARD * 2, ASCAL_ORIGINAL_GUARD + ASCAL_REVIEWED_GUARD):
             with self.assertRaises(ValueError):
                 reviewed_ascal_source(raw)
+
+    def test_scaler_transform_rejects_missing_duplicated_or_prechanged_hacc_rhs(self):
+        upstream = subprocess.check_output(
+            ["git", "show", UPSTREAM_SHA + ":sys/ascal.vhd"], cwd=SOURCE_ROOT)
+        for raw in (upstream.replace(ASCAL_ORIGINAL_HACC, b""),
+                    upstream + ASCAL_ORIGINAL_HACC,
+                    upstream.replace(ASCAL_ORIGINAL_HACC, ASCAL_REVIEWED_HACC)):
+            with self.assertRaisesRegex(ValueError, "unique original modular hacc RHS"):
+                reviewed_ascal_source(raw)
+
+    def test_hacc_complete_finite_proof_is_bound_to_actual_native_source(self):
+        with checkout_fixture() as (root, _, _):
+            result = hacc.verify(root)
+        self.assertIn("53242 complete x values", result)
+        self.assertIn("155624 complete translated (z,q) cases", result)
+        self.assertIn("481036337152 declared input triples", result)
+
+    def test_hacc_wrong_modulus_sign_offset_and_missing_mod_are_detected(self):
+        mutants = (
+            lambda z, m: (z + m) % (2*m),
+            lambda z, m: (z + m + 1) % m,
+            lambda z, m: abs(z + m) % m,
+            lambda z, m: z + m,
+        )
+        for index, mutant in enumerate(mutants):
+            with self.subTest(mutant=index), mock.patch.object(hacc, "reassociated_mod", mutant):
+                with self.assertRaisesRegex(AssertionError, "Different modular RHS"):
+                    hacc.prove_arithmetic()
+
+    def test_hacc_proof_rejects_omitted_domain_or_endpoint(self):
+        with mock.patch.object(hacc, "OHRESH_VALUES", (1024, 2048)):
+            with self.assertRaisesRegex(AssertionError, "Incomplete OHRESH/INTEGER"):
+                hacc.prove_arithmetic()
+
+        def truncated_range(*args):
+            if args == (-8190, 4096):
+                return range(-8190, 4095)
+            return range(*args)
+
+        with mock.patch.object(hacc, "range", side_effect=truncated_range, create=True):
+            with self.assertRaisesRegex(AssertionError, "Incomplete x domain"):
+                hacc.prove_arithmetic()
 
 
 if __name__ == "__main__":

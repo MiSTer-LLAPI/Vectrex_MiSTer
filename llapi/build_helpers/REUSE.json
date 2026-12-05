@@ -6,11 +6,12 @@
   "reference_tree": "216bb0b1f717c5c880b0a194b15cfb3c6e6ceb73",
   "adaptations": [
     "New Vectrex port: only official upstream ancestry is required; historical reviewed candidate remains explicit",
-    "Exact upstream Lite QSF and both native SDC files preserved",
+    "Exact upstream Lite QSF except reviewed SEED 1 to 2, restored after measured seed-3 failure; both native SDC files preserved",
     "Vectrex raw32, two ports, 70 scoped net bounds and eight scoped mailbox preservation assignments",
-    "Five LLAPI netlist files, ten functional cases and exact expanded source-hash inventory",
+    "Five LLAPI netlist files, twelve functional cases and exact 47-file source-hash inventory",
     "Explicit default-on provenance and feature/llapi12-default-on workflow",
-    "Native-source preflight rejection fixture added; compiler version, timeouts, report retention and timing/constraint acceptance remain strict"
+    "Native-source preflight rejection fixture added; compiler version, timeouts, report retention and timing/constraint acceptance remain strict",
+    "Exactly two equivalent native scaler substitutions, proved over complete INTEGER domains; no clock, latency or priority change"
   ],
   "files": {
     ".github/workflows/llapi-experimental.yml": {
@@ -22,7 +23,7 @@
     "llapi/build_candidate.py": {
       "reference_path": "llapi/build_candidate.py",
       "reference_sha256": "479b7fa68861ab3b32f9610047b70f3c935396f4e0a521ccddd63131e0d45d04",
-      "candidate_sha256": "3d218d754d94f5187ecb15f74a4fede836e8bea96400dfe737bdf49d5116212b",
+      "candidate_sha256": "24351db1fc98e815089b3f46cc1e80b7caadb9651e773fbefe720d863f43ebb6",
       "byte_identical": false
     },
     "llapi/build_helpers/evidence.py": {
@@ -34,7 +35,7 @@
     "llapi/build_helpers/functional.py": {
       "reference_path": "llapi/build_helpers/functional.py",
       "reference_sha256": "815056a3facde977ae340c45e4e1fb9fe13c9bd43cc3240c01c9ee7002cea680",
-      "candidate_sha256": "c0cdab6ec864e13655bdcb9d9cc5dbc8639a2d8222db9c5c85effd0b34ef9001",
+      "candidate_sha256": "404aca3e5fe09c4a9996eb7a127717017f98d4048ca26b46edf0b23c4feb4f55",
       "byte_identical": false
     },
     "llapi/build_helpers/latest_upstream.py": {
@@ -58,7 +59,7 @@
     "llapi/build_helpers/test_functional.py": {
       "reference_path": "llapi/build_helpers/test_functional.py",
       "reference_sha256": "fe6ccc47f0429d3bf816c437ef50b7609f4d047abc837073af3b77cb05114175",
-      "candidate_sha256": "0f999754d7f3f4a1d48f677ff763d2131e71a3dd44fd1ace72db053843e1117f",
+      "candidate_sha256": "e9efad6c834a20900ced11d80b8895d79eaf817b6bd83841fdf22b88842ec9d4",
       "byte_identical": false
     },
     "llapi/build_helpers/test_latest_upstream.py": {
@@ -75,7 +76,9 @@
     }
   },
   "new_tests": [
-    "llapi/build_helpers/test_native_contract.py"
+    "llapi/build_helpers/test_native_contract.py",
+    "llapi/tests/check_ascal_vcounter.py",
+    "llapi/tests/check_ascal_hacc.py"
   ],
   "no_quartus_build_performed": true,
   "physical_cdc_verified": false,

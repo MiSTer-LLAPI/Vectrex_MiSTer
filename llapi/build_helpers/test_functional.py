@@ -36,7 +36,7 @@ class FunctionalBindingTests(unittest.TestCase):
             archive = Path(temporary) / "archive/VALIDATION.json"
             result = functional_evidence(path, ROOT, archive)
             self.assertTrue(result["accepted"])
-            self.assertEqual(result["passed_cases"], 11)
+            self.assertEqual(result["passed_cases"], 12)
             self.assertEqual(path.read_bytes(), archive.read_bytes())
             self.assertFalse(functional_evidence(path, ROOT, archive)["accepted"])
 
@@ -54,6 +54,8 @@ class FunctionalBindingTests(unittest.TestCase):
         changed = deepcopy(good); changed["sources_sha256"]["llapi/rtl/vectrex_llapi_bridge.sv"] = "0" * 64; cases.append(changed)
         changed = deepcopy(good); changed["sources_sha256"].pop("sys/ascal.vhd"); cases.append(changed)
         changed = deepcopy(good); changed["sources_sha256"]["sys/ascal.vhd"] = "0" * 64; cases.append(changed)
+        changed = deepcopy(good); changed["sources_sha256"].pop("llapi/tests/check_ascal_hacc.py"); cases.append(changed)
+        changed = deepcopy(good); changed["tests"] = [test for test in changed["tests"] if test["case"] != "ascal_hacc_equivalence"]; cases.append(changed)
         changed = deepcopy(good); changed["sources_sha256"]["unexpected-file"] = "0" * 64; cases.append(changed)
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "VALIDATION.json"
@@ -69,9 +71,9 @@ class FunctionalBindingTests(unittest.TestCase):
 
     def test_receipt_with_previous_seed_qsf_is_rejected(self):
         current = (ROOT / "Vectrex.qsf").read_bytes()
-        self.assertEqual(current.count(b'set_global_assignment -name SEED 3\r\n'), 1)
-        previous = current.replace(b'set_global_assignment -name SEED 3\r\n',
-                                   b'set_global_assignment -name SEED 2\r\n', 1)
+        self.assertEqual(current.count(b'set_global_assignment -name SEED 2\r\n'), 1)
+        previous = current.replace(b'set_global_assignment -name SEED 2\r\n',
+                                   b'set_global_assignment -name SEED 3\r\n', 1)
         receipt = fixture()
         receipt["sources_sha256"]["Vectrex.qsf"] = hashlib.sha256(previous).hexdigest()
         with tempfile.TemporaryDirectory() as temporary:
@@ -98,9 +100,9 @@ class FunctionalBindingTests(unittest.TestCase):
             self.assertFalse(result["rbf_generated"])
             self.assertFalse(result["compile_and_timing_passed"])
             self.assertEqual(result["commands"], [])
-            self.assertEqual(result["placement_seed"], 3)
+            self.assertEqual(result["placement_seed"], 2)
             self.assertEqual(result["reviewed_qsf_change"],
-                             "Only fitter SEED 1 to 3; all other upstream 17.0.2 Lite Edition QSF bytes required")
+                             "Only fitter SEED 1 to 2; all other upstream 17.0.2 Lite Edition QSF bytes required")
 
 
 if __name__ == "__main__":
