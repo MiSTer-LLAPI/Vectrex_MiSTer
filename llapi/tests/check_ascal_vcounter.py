@@ -16,7 +16,7 @@ def verify(root):
     if b"SUBTYPE uint12 IS natural RANGE 0 TO 4095;" not in upstream:
         raise ValueError("The reviewed integer operand domain changed")
     if (root / "sys/ascal.vhd").read_bytes() != reviewed_ascal_source(upstream):
-        raise ValueError("The scaler differs beyond the one reviewed guard expression")
+        raise ValueError("The scaler differs beyond the two reviewed equivalent substitutions")
 
     # uint12 is a constrained subtype of INTEGER, not a 12-bit unsigned vector.
     # Arithmetic expressions have INTEGER base range: count+1 may be 4096 and
