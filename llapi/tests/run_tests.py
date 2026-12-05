@@ -16,7 +16,7 @@ from extract_native_routes import clean, connection, extract
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from build_helpers.functional import source_paths
 from build_helpers.latest_upstream import REVIEWED_SOURCE_CANDIDATE
-from build_helpers.native import reviewed_ascal_source
+from build_helpers.native import reviewed_ascal_source, reviewed_logic_manifest
 
 UPSTREAM = "33a82999e2ffaede20e50693db469bf9b0f57705"
 CANONICAL = {
@@ -111,6 +111,12 @@ def main():
     except Exception as exc:
         results.append({"case": "ascal_vcounter_equivalence", "passed": False, "error": str(exc)})
     try:
+        log = command("ascal_hacc_equivalence", [sys.executable, "-B", "llapi/tests/check_ascal_hacc.py"], 60)
+        assert log.startswith("PASS "), "native modular hacc equivalence did not reach PASS"
+        results.append({"case": "ascal_hacc_equivalence", "passed": True, "result": log.strip()})
+    except Exception as exc:
+        results.append({"case": "ascal_hacc_equivalence", "passed": False, "error": str(exc)})
+    try:
         for name, digest in CANONICAL.items():
             assert hashes[name] == digest, "Changed canonical transport/mailbox/fixture: " + name
         changed = subprocess.check_output(["git", "diff", "--name-only", UPSTREAM], cwd=root, text=True).splitlines()
@@ -121,11 +127,11 @@ def main():
             if name == "Vectrex.qsf":
                 original_seed = b'set_global_assignment -name SEED 1\r\n'
                 assert original.count(original_seed) == 1
-                original = original.replace(original_seed, b'set_global_assignment -name SEED 3\r\n', 1)
+                original = original.replace(original_seed, b'set_global_assignment -name SEED 2\r\n', 1)
             assert (root / name).read_bytes() == original, "Native contract changed: " + name
         original_ascal = subprocess.check_output(["git", "show", UPSTREAM + ":sys/ascal.vhd"], cwd=root)
-        assert (root / "sys/ascal.vhd").read_bytes() == reviewed_ascal_source(original_ascal), "Native scaler changed beyond the reviewed equivalent guard"
-        assert json.loads((root / "llapi/UPSTREAM.json").read_text())["placement_retry"]["seed"] == 3, "Manifest seed differs from the reviewed QSF"
+        assert (root / "sys/ascal.vhd").read_bytes() == reviewed_ascal_source(original_ascal), "Native scaler changed beyond the two reviewed equivalent substitutions"
+        reviewed_logic_manifest(json.loads((root / "llapi/UPSTREAM.json").read_text()))
         original_top = clean(subprocess.check_output(["git", "show", UPSTREAM + ":Vectrex.sv"], cwd=root, text=True))
         top = clean((root / "Vectrex.sv").read_text())
         for name in ("pot_x_1", "pot_y_1", "pot_x_2", "pot_y_2", "up_1", "dn_1", "lf_1", "rt_1", "up_2", "dn_2", "lf_2", "rt_2", "speech_mode", "user_button", "view_button"):
