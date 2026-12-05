@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Preserve native bytes, allowing only the reviewed seed and scaler guard."""
 from contextlib import contextmanager
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -19,6 +20,7 @@ FILES = (
     "Vectrex.qpf", "Vectrex.qsf", "Vectrex.sdc", "sys/sys_top.sdc", "sys/ascal.vhd", "files.qip",
     "llapi/rtl/llapi_protocol.sv", "llapi/rtl/llapi_controller_port.sv",
     "llapi/rtl/llapi_snapshot_cdc.sv",
+    "llapi/UPSTREAM.json",
 )
 
 
@@ -71,13 +73,14 @@ class NativeContractTests(unittest.TestCase):
             original = originals["Vectrex.qsf"]
             variants = (original.replace(b"Lite Edition", b"Standard Edition"),
                         original.replace(b"\r\n", b"\n"), original + b"# extra assignment\n",
-                        original.replace(b"SEED 2\r\n", b"SEED 1\r\n"),
-                        original.replace(b"SEED 2\r\n", b"SEED 3\r\n"))
+                        original.replace(b"SEED 3\r\n", b"SEED 1\r\n"),
+                        original.replace(b"SEED 3\r\n", b"SEED 2\r\n"),
+                        original.replace(b"SEED 3\r\n", b"SEED 4\r\n"))
             for raw in variants:
                 with self.subTest(sha=__import__("hashlib").sha256(raw).hexdigest()):
                     self.assertNotEqual(raw, original)
                     (root / "Vectrex.qsf").write_bytes(raw)
-                    with self.assertRaisesRegex(RuntimeError, "explicit SEED 1 to 2 attempt"):
+                    with self.assertRaisesRegex(RuntimeError, "explicit SEED 1 to 3 attempt"):
                         build.preflight("Vectrex")
 
     def test_both_native_sdcs_are_preserved_and_no_stale_build_is_accepted(self):
@@ -92,6 +95,17 @@ class NativeContractTests(unittest.TestCase):
             (root / "output_files/Vectrex.rbf").write_bytes(b"stale fixture")
             with self.assertRaisesRegex(RuntimeError, "fresh build checkout"):
                 build.preflight("Vectrex")
+
+    def test_manifest_declares_one_seed_three_retry_without_a_sweep(self):
+        with checkout_fixture() as (root, originals, _):
+            path = root / "llapi/UPSTREAM.json"
+            for key, value in (("seed", 2), ("seed", 4), ("previous_seed", 1),
+                               ("bounded_retry_count", 2), ("automatic_seed_sweep", True)):
+                manifest = json.loads(originals["llapi/UPSTREAM.json"])
+                manifest["placement_retry"][key] = value
+                path.write_text(json.dumps(manifest))
+                with self.subTest(key=key, value=value), self.assertRaisesRegex(RuntimeError, "single reviewed seed-3 retry"):
+                    build.preflight("Vectrex")
 
     def test_scaler_allows_only_the_exact_reviewed_comparison(self):
         with checkout_fixture() as (root, originals, _):

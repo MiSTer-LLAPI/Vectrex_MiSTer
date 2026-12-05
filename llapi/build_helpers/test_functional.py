@@ -67,6 +67,20 @@ class FunctionalBindingTests(unittest.TestCase):
             path.unlink()
             self.assertFalse(functional_evidence(path, ROOT)["accepted"])
 
+    def test_receipt_with_previous_seed_qsf_is_rejected(self):
+        current = (ROOT / "Vectrex.qsf").read_bytes()
+        self.assertEqual(current.count(b'set_global_assignment -name SEED 3\r\n'), 1)
+        previous = current.replace(b'set_global_assignment -name SEED 3\r\n',
+                                   b'set_global_assignment -name SEED 2\r\n', 1)
+        receipt = fixture()
+        receipt["sources_sha256"]["Vectrex.qsf"] = hashlib.sha256(previous).hexdigest()
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "VALIDATION.json"
+            path.write_text(json.dumps(receipt))
+            result = functional_evidence(path, ROOT)
+        self.assertFalse(result["accepted"])
+        self.assertEqual(result["mismatched_sources"], ["Vectrex.qsf"])
+
     def test_no_current_receipt_stops_before_docker(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary) / "source"
@@ -84,6 +98,9 @@ class FunctionalBindingTests(unittest.TestCase):
             self.assertFalse(result["rbf_generated"])
             self.assertFalse(result["compile_and_timing_passed"])
             self.assertEqual(result["commands"], [])
+            self.assertEqual(result["placement_seed"], 3)
+            self.assertEqual(result["reviewed_qsf_change"],
+                             "Only fitter SEED 1 to 3; all other upstream 17.0.2 Lite Edition QSF bytes required")
 
 
 if __name__ == "__main__":
