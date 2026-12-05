@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "checked_date": "2026-12-04",
+  "checked_date": "2026-12-05",
   "upstream_repository": "MiSTer-devel/Vectrex_MiSTer",
   "upstream_branch": "master",
   "upstream_commit": "33a82999e2ffaede20e50693db469bf9b0f57705",
@@ -15,7 +15,8 @@
   "native_source_changes": [
     "Vectrex.sv",
     "files.qip",
-    "Vectrex.qsf"
+    "Vectrex.qsf",
+    "sys/ascal.vhd"
   ],
   "native_declared_quartus": "17.0.2 Lite Edition",
   "toolchain_selected_for_build": "raetro/quartus@sha256:55442b161163dc7723e3d4917ce046fcb682478365fe9320756c9a4ae7d7d4ce",
@@ -90,29 +91,33 @@
   "build_recipe": "llapi/BUILD-RECIPE.md",
   "build_wrapper": "llapi/build_candidate.py",
   "workflow": ".github/workflows/llapi-experimental.yml",
-  "native_qsf_policy": "Only fitter SEED changes from 1 to 2; all other upstream bytes including original line endings are exact, with no compiler rewrite exception.",
+  "native_qsf_policy": "Only fitter SEED changes from 1 to 3; all other upstream bytes including original line endings are exact, with no compiler rewrite exception. Relative to ee6722a, only the seed changes from 2 to 3; the reviewed scaler expression and all remaining logic are preserved.",
   "native_sdc_paths": [
     "sys/sys_top.sdc",
     "Vectrex.sdc"
   ],
   "placement_retry": {
-    "seed": 2,
-    "previous_seed": 1,
-    "previous_source_commit": "6e3cac16acc34a011465714b4181de134646f09d",
-    "previous_source_tree": "3b6c41c23ea1ba9e23eaa89743146e63f039df33",
-    "previous_run_id": 47441549746,
-    "previous_setup_slack_ns": -0.12,
-    "previous_setup_tns_ns": -0.138,
-    "previous_hold_slack_ns": -0.1,
-    "previous_hold_tns_ns": -1.0,
+    "seed": 3,
+    "previous_seed": 2,
+    "previous_source_commit": "ee6722a878ad74eaae170a1fe2ac9c934a24c14d",
+    "previous_source_tree": "988ea889044aaf937c94815d9429d42b63bc929c",
+    "previous_run_id": 47494118393,
+    "previous_setup_slack_ns": -0.091,
+    "previous_setup_tns_ns": -0.091,
+    "previous_hold_slack_ns": 0.107,
+    "previous_hold_tns_ns": 0.0,
     "previous_worst_corner": "Slow 1100mV -40C Model",
     "previous_reported_worst_paths": [
-      "Native HDMI scaler o_hacc[4] to o_dir[0][10]",
-      "Native Vectrex delay-buffer IP counter to fitted MLAB address register"
+      "Native HDMI scaler o_hacc_next[2] through Add93 and Add95 to o_hacc_next[13], -0.091 ns at Slow -40C",
+      "Native HDMI scaler o_vacpt[10] through Equal75 to o_vpixq_pre[3].b[5], -0.037 ns at Slow 100C"
     ],
-    "previous_multicorner_report_sha256": "08b05448cb81459d2b8a192d950183b0372da553d8978c3926ac8b2ff2314f69",
+    "previous_multicorner_report_sha256": "4f2b2de728f15e5abc915d1a353d1c63f9fa8d58467843acf4dfb828646ff83c",
+    "previous_build_artifact_id": 15922733607,
+    "previous_build_archive_sha256": "4f732e64e21eeeee27260777dda7d36bfffa79561de1b0ad96966f7d0f228f5d",
     "rtl_clocks_sdc_and_acceptance_thresholds_changed": false,
     "bounded_retry_count": 1,
+    "automatic_seed_sweep": false,
+    "retry_scope": "One explicitly reviewed seed-3 placement attempt on the unchanged ee6722a logic; no further seed selected automatically",
     "result": "pending_new_build"
   }
 }

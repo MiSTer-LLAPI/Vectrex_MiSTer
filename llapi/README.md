@@ -2,14 +2,15 @@
 
 This is a source candidate based on MiSTer-devel commit
 `33a82999e2ffaede20e50693db469bf9b0f57705`, the official master observed on
-4 December 2026. Its intended distribution directory is
-`_SNAC+LLAPI Enhanced/_Experimental`. Both original seed-1 and seed-2 builds
-generated an RBF but failed timing. This revision addresses the measured
-seed-2 scaler feedback path; its new FPGA/timing result is still pending.
+5 December 2026. Its intended distribution directory is
+`_SNAC+LLAPI Enhanced/_Experimental`. The original seed-1 and seed-2 builds,
+and the seed-2 build with the equivalent scaler comparison, generated RBFs
+but failed timing. This revision makes one measured placement retry at seed 3
+with the last build's logic unchanged; its FPGA/timing result is pending.
 No physical controller or CDC acceptance is claimed.
 
 The native source changes are `Vectrex.sv`, `files.qip`, and the single
-`SEED 1` to `SEED 2` line in `Vectrex.qsf`, plus one equivalent counter
+`SEED 1` to `SEED 3` line in `Vectrex.qsf`, plus one equivalent counter
 comparison in `sys/ascal.vhd`. The exact upstream scaler bytes with that
 single substitution are required. The machine, framebuffer renderer, saved
 settings resolver, VecVoice implementation, clocks, original constraints and
@@ -35,15 +36,28 @@ setup still failed: **-0.662 ns / TNS -6.680 ns** at Slow -40C in the scaler
 also showed a **-0.027 ns** framebuffer `display_valid` to tilemap write-enable
 path. These remain failures, with both original build artifacts preserved.
 
-This revision changes only the scaler wrap test from `count+1>=total` to
+The next candidate changed only the scaler wrap test from `count+1>=total` to
 `count>=total-1`, keeping seed 2. Both operands are INTEGER subtypes in
 0..4095; the intermediate -1 for total=0 is an INTEGER value, so the two
 conditions are equivalent for all **16,777,216** pairs. All clocked assignments,
 wrap priority, VRR, enables and pipeline stages remain byte-identical. The
 change removes the increment operation from the counter-to-comparator route;
-whether it improves fitted timing must be measured by the next complete build.
-It does not claim to resolve the separate framebuffer path. No clock, timing
-exception or acceptance threshold is changed. There is no automated seed sweep.
+its fitted result was measured in
+[run 47494118393](https://github.com/MiSTer-LLAPI/Vectrex_MiSTer/actions/runs/47494118393)
+from `ee6722a878ad74eaae170a1fe2ac9c934a24c14d`. All eleven functional cases,
+46 source hashes, compilation, constraints and synthesis passed. Setup improved
+to **-0.091 ns / TNS -0.091 ns** at Slow -40C, now on `o_hacc_next[2]` to
+`o_hacc_next[13]`; the Slow 100C `o_vacpt[10]` to `o_vpixq_pre[3].b[5]` path
+remained **-0.037 ns / domain TNS -0.064 ns**. All framebuffer setup paths
+passed, with a worst margin of +0.070 ns. Hold, recovery, removal and pulse
+width passed, but the build remains rejected because setup is negative.
+
+The current revision changes only the placement seed from **2 to 3** relative
+to that measured source. The equivalent scaler comparison, all other RTL,
+clocks, timing exceptions and thresholds remain unchanged. The manifest,
+source guards and BUILD receipt pin a single seed-3 attempt; prior-seed
+functional evidence is rejected. There is no automated seed sweep and no
+promotion of the failed RBF while waiting for the new measurements.
 See [BUILD-RECIPE.md](BUILD-RECIPE.md) for the exact evidence contract.
 
 ## Manual controller inputs

@@ -16,7 +16,8 @@ commit and tree, plus the SHA-256 of every tracked source file.
 
 The native `Vectrex.qsf` already declares **17.0.2 Lite Edition**. Its bytes,
 including line endings, must match upstream except for the explicit fitter
-`SEED 1` to `SEED 2` retry. The native `sys/ascal.vhd` must match upstream
+`SEED 1` to `SEED 3` retry. Relative to the measured `ee6722a` source, this is
+the single `SEED 2` to `SEED 3` line change. The native `sys/ascal.vhd` must match upstream
 byte for byte except for the one reviewed equivalent vertical-counter guard
 described below. Both `Vectrex.sdc` and
 `sys/sys_top.sdc` must also remain exact upstream files. The build accepts no
@@ -40,12 +41,12 @@ the named container and records whether cleanup succeeded. A cleanup failure
 prevents the next compiler stage.
 
 The native project revision is `Vectrex`. It is built once with the reviewed
-seed-2 settings, followed by a separate `--multicorner=on --do_report_timing` pass.
+seed-3 settings, followed by a separate `--multicorner=on --do_report_timing` pass.
 The four required corners are Slow/Fast 1100 mV at −40°C and 100°C, matching
 the native temperature assignments. No original SDC or runtime clock mode is
 silently replaced to obtain a positive result.
 
-## One bounded placement retry
+## Original placement retry
 
 The preceding seed-1 source,
 `6e3cac16acc34a011465714b4181de134646f09d`, generated an experimental RBF in
@@ -77,7 +78,7 @@ Another setup path at Slow 100C is -0.027 ns from framebuffer `display_valid`
 to `gen_dirty_ram[2].buf_tilemap` RAM write enable. No LLAPI endpoint appears
 in these reported worst paths; this is not an unmodified-upstream comparison.
 
-The new source retains seed 2 and changes the single scaler expression
+The next measured source retained seed 2 and changed the single scaler expression
 `o_vcpt_pre3+1>=o_vtotal` to `o_vcpt_pre3>=o_vtotal-1`. The declaration
 `SUBTYPE uint12 IS natural RANGE 0 TO 4095` makes both operands INTEGER
 subtypes. An arithmetic expression uses the base INTEGER range, including
@@ -89,11 +90,45 @@ The input path from the registered total still requires timing analysis.
 
 This avoids the increment before comparison on the counter feedback route.
 It is a behavior-preserving implementation candidate, not an accepted timing
-fix. The next original native and multicorner reports must establish every
+fix. Every original native and multicorner report must establish every
 category, including the separate framebuffer path. No false path, extra cycle,
 clock reduction, threshold relaxation or automatic seed sweep is introduced.
 `build_helpers/native.py` permits only this exact native-source substitution;
 unit tests reject omitted, changed, duplicated or additional edits.
+
+## Measured scaler result and one seed-3 attempt
+
+Source `ee6722a878ad74eaae170a1fe2ac9c934a24c14d`, tree
+`988ea889044aaf937c94815d9429d42b63bc929c`, was measured in
+[run 47494118393](https://github.com/MiSTer-LLAPI/Vectrex_MiSTer/actions/runs/47494118393).
+Compilation, all eleven functional cases with 46 source hashes, constraints and
+synthesis passed. The original build artifact is `15922733607`, SHA256
+`4f732e64e21eeeee27260777dda7d36bfffa79561de1b0ad96966f7d0f228f5d`.
+Its generated RBF remains rejected by timing; generating it did not approve it.
+
+| Category | Native worst slack, ns | Multicorner worst slack, ns |
+| --- | ---: | ---: |
+| Setup | -0.037 | -0.091 |
+| Hold | 0.133 | 0.107 |
+| Recovery | 3.787 | 3.787 |
+| Removal | 0.679 | 0.299 |
+| Minimum pulse width | 1.000 | 1.000 |
+
+The remaining setup violations are in the native HDMI scaler. At Slow -40C,
+`o_hacc_next[2]` crosses `Add93` and `Add95` to `o_hacc_next[13]`, with
+-0.091 ns slack and -0.091 ns TNS. At Slow 100C, `o_vacpt[10]` crosses `Equal75`
+to `o_vpixq_pre[3].b[5]`, with -0.037 ns slack and -0.064 ns domain TNS.
+The framebuffer clock now has positive setup slack at all four corners, with
+a minimum of +0.070 ns. The original reports and failure remain unchanged.
+
+This revision makes one explicit placement attempt at **seed 3** on exactly
+that measured logic. `sys/ascal.vhd`, every other HDL file, clocks, SDCs, QPF,
+QIP and compiler options are unchanged from `ee6722a`; only the QSF seed byte
+changes from 2 to 3. The preflight, functional source contract, build receipt
+and provenance manifest pin that seed. Tests reject seeds 1, 2 and 4, extra
+native changes, a contradictory retry manifest, and a functional receipt
+carrying the old seed-2 QSF hash. There is one attempt and no automatic sweep.
+Its FPGA and timing result is pending; no earlier failed build is promoted.
 
 ## Required sequence
 
